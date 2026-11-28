@@ -77,7 +77,9 @@ app.add_middleware(
     https_only=os.getenv("AUTH_COOKIE_SECURE", "true").lower() == "true",
 )
 api_router = APIRouter(prefix="/api")
-public_directory = Path(__file__).resolve().parents[2] / "webui-lab"
+# 本機預設：repo 旁的 webui-lab；Docker 用 PUBLIC_DIRECTORY=/srv/webui
+_public = os.getenv("PUBLIC_DIRECTORY", "").strip()
+public_directory = Path(_public) if _public else (Path(__file__).resolve().parents[2] / "webui-lab")
 
 
 @app.get("/api/docs", include_in_schema=False)
@@ -97,14 +99,26 @@ def redoc_ui():
     )
 
 # 擴充 StaticFiles：只允許前端需要的靜態資源（html/css/js，以及 js、json 目錄）
+# SPA 路由（無副檔名）一律回 index.html；storage 等獨立頁仍補 .html
 class HtmlCssOnlyStaticFiles(StaticFiles):
     allowed_extensions = {".html", ".css", ".js", ".svg", ".png", ".jpg", ".jpeg", ".webp"}
     allowed_directories = {"js", "json", "css", "img"}
+    spa_routes = {
+        "index",
+        "scan",
+        "menu",
+        "exercise",
+        "guide",
+        "settings",
+        "about",
+    }
 
     async def get_response(self, path: str, scope: dict) -> PlainTextResponse:
         if path and not Path(path).suffix:
+            route = path.replace("\\", "/").rstrip("/").split("/")[-1]
+            target = "index.html" if route in self.spa_routes else f"{path}.html"
             try:
-                return await super().get_response(f"{path}.html", scope)
+                return await super().get_response(target, scope)
             except HTTPException:
                 return PlainTextResponse("Not Found", status_code=404)
         if path:
