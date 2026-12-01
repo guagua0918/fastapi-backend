@@ -28,6 +28,7 @@ from app.core.exceptions import (
 )
 from app.core.logging_config import setup_logging
 from app.core.request_logging import RequestLoggingMiddleware
+from app.fitsync_bridge import FitsyncDispatchMiddleware
 from app.routers.auth import router as auth_router
 from app.routers.menu import router as menu_router
 from app.routers.notes import legacy_router, router as notes_router
@@ -76,6 +77,8 @@ app.add_middleware(
     same_site="lax",
     https_only=os.getenv("AUTH_COOKIE_SECURE", "true").lower() == "true",
 )
+# 最外層：/dashboard、/list、/callback → FitSync（同一 7777，不必再開 IIS→5000）
+app.add_middleware(FitsyncDispatchMiddleware)
 api_router = APIRouter(prefix="/api")
 # 本機預設：repo 旁的 webui-lab；Docker 用 PUBLIC_DIRECTORY=/srv/webui
 _public = os.getenv("PUBLIC_DIRECTORY", "").strip()
@@ -146,9 +149,25 @@ def version_check() -> dict[str, str]:
     return {"version": "0.1.0"}
 
 
+@api_router.get("/config")
+def public_config() -> dict[str, str | None]:
+    """前端 LIFF boot 用（不含 secret）。"""
+    return {
+        "liffIdFoot": os.getenv("LIFF_ID_FOOT", "").strip() or None,
+        "lineLoginChannelId": os.getenv("LINE_LOGIN_CHANNEL_ID", "").strip() or None,
+    }
+
+
 @api_router.post("/items", response_model=Item)
 def create_item(item: Item) -> Item:
     return item
+
+
+@app.get("/liff/foot", include_in_schema=False)
+@app.get("/liff/foot/", include_in_schema=False)
+def serve_liff_foot() -> FileResponse:
+    """LINE LIFF Endpoint：與課程版同一份 SPA（相對 api/ 仍指向站台根需用 Endpoint＝站台根或隧道根）。"""
+    return FileResponse(public_directory / "index.html")
 
 
 app.include_router(api_router) # health / version / items

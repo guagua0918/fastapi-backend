@@ -39,15 +39,8 @@ def ensure_user_menus_root() -> int:
 
 
 def get_or_create_my_menu(mid: int, label: str | None = None) -> dict:
-    """回傳此使用者的菜單 class；沒有就建立。
-
-    歸屬靠 code=user_menu_{mid}。
-    class.name 必須含 mid：insertClass 遇到同名子目錄會回傳既有 cid，
-    不能讓兩個使用者共用「哈哈翰的菜單」這種顯示名。
-    """
     root_cid = ensure_user_menus_root()
     code = _menu_code(mid)
-    # 技術唯一名（前端請用 API 的 label「我的菜單」，不要直接秀這個）
     safe = "".join(ch for ch in (label or "menu") if ch.isalnum() or ch in "._-")[:40] or "menu"
     name = f"menu_{mid}_{safe}"[:100]
 

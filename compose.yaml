@@ -1,0 +1,33 @@
+# W11：只容器化 API；PostgreSQL 仍用主機上的實例
+# 密碼／key 放本機 .env.docker（勿 commit），從 .env.docker.example 複製
+name: foot-helper
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: foot-helper-api:1.0
+    env_file:
+      - path: .env.docker
+        format: raw
+    ports:
+      - "7777:7777"
+    volumes:
+      # 與 fastapi-backend 同層的 webui-lab → 容器內 /srv/webui
+      - type: bind
+        source: ../webui-lab
+        target: /srv/webui
+        read_only: true
+        bind:
+          create_host_path: false
+    extra_hosts:
+      # Docker Desktop：讓容器用 host.docker.internal 連主機 Postgres
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+    stop_grace_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

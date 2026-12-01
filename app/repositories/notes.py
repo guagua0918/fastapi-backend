@@ -1,4 +1,4 @@
-"""Notes repository：W08 改為 async + AsyncConnectionPool。"""
+"""Notes repository：async + AsyncConnectionPool。"""
 from app.core.db import get_async_connection
 
 _COLUMNS = "id, title, content, created_at"

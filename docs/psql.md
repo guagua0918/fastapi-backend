@@ -3378,7 +3378,7 @@ async def logging_middleware(request: Request, call_next):
     request.state.request_id
   )
 
-  return response
+    return response
 ```
 
 執行流程：
@@ -3664,62 +3664,831 @@ AI Coding的重點是理解各元件的責任、驗證非同步行為，並確�
 ---
 
 ## W11：Docker 化 {#Docker}
+FastAPI 用 docker-compose 一鍵啟動。
+- Windows 11：目前 FastAPI 專案的 Docker 部署教學
+- 適用專案：`C:\code\psql\api` + `C:\code\web\webui`
 
-### 學習目標
-把 FastAPI + PostgreSQL 用 docker-compose 一鍵啟動。
+> **QNAP VM 使用者先看這裡：** 如果 Windows 11 本身執行在 QNAP Virtualization Station，下面的 WSL 2／Docker Desktop 步驟需要額外的「巢狀虛擬化」。能執行 Win11 VM 不代表一定能在 VM 裡啟動 WSL 2；需確認 NAS CPU、Virtualization Station 版本及是否向 VM 暴露虛擬化能力。Docker 官方也未將 QNAP 列為受支援的 Desktop VM 平台。若無法確認，較直接的架構是另開 Linux VM，安裝 Docker Engine，或使用相容機型的 QNAP Container Station。Linux VM 內使用 Docker Engine 執行一般容器，不需再透過 Docker Desktop／WSL 2 啟動內層 VM。[Docker VM 支援範圍](https://docs.docker.com/desktop/setup/vm-vdi/)
 
-### 操作步驟
+本文件提供操作步驟與需要建立的檔案內容；不會自動安裝 Docker、修改應用程式或搬移資料庫。
 
-`Dockerfile`：
-```dockerfile
-FROM python:3.13-slim
-WORKDIR /app
-COPY requirements.txt .
-RUN pip Install --no-cache-dir -r requirements.txt
-COPY . .
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+### 1. Docker 是什麼？
+
+Docker 將應用程式、Python 與套件包成映像檔，再用映像檔啟動容器。換一台已安裝相容 Docker 的電腦，就能用相同映像檔執行，**減少「我的電腦可以，別人的不行」的問題**。
+
+| 名詞 | 初學者可以這樣理解 | 本專案範例 |
+|---|---|---|
+| Dockerfile | 建立執行環境的配方 | 安裝 Python 套件、複製 `app` |
+| Image（映像檔） | 打包完成的程式與環境 | e.g. `api:1.0` |
+| Container（容器） | 映像檔啟動後的執行實例 | 正在執行的 FastAPI |
+| Docker Compose | 用 YAML 描述啟動設定 | Port、環境變數、掛載目錄 |
+| Bind mount | 將主機的目錄掛進容器 | Windows 網頁目錄掛到 e.g. `/srv/api` |
+| Volume | Docker 管理的持久化儲存空間 | 未來若將 PostgreSQL 容器化，可用於資料目錄 |
+
+- 映像檔不等於資料庫備份
+- 刪除容器也不應造成業務資料消失
+- 需要保存的資料應放在外部資料庫、volume 或 bind mount。
+
+### 2. 本次部署架構
+
+只將 API 容器化，沿用目前 Windows 上的 PostgreSQL，不另外建立空白 PostgreSQL 容器。
+
+```text
+Windows 11
+├─ 瀏覽器 → localhost:7777
+├─ Docker Desktop / Ubuntu or WSL 2
+│  └─ Linux container
+│     ├─ Python + FastAPI + Uvicorn
+│     ├─ /srv/app/app              API 程式
+│     └─ /srv/webui                從 Windows 掛入的網頁，唯讀
+├─ C:\code\web\webui              原有前端檔案
+└─ PostgreSQL :5432               原有 fastapi_dev
+        ↑
+        容器使用 host.docker.internal 連線
 ```
 
-`docker-compose.yml`：
+雖然主機是 Windows，這裡執行的是 **Linux 容器**。Docker Desktop 透過 WSL 2 提供 Linux 執行環境，不使用 Windows containers 模式。[Docker 官方 WSL 說明](https://docs.docker.com/desktop/features/wsl/)
+
+目前專案需要特別處理：
+- `app/main.py` 的網頁目錄固定為 `C:\code\web\webui`，Linux 容器無法直接使用。
+- `root_path` 固定為 `/s115999999`；直接用 localhost 測試時應設為空字串。
+- `.env` 中的資料庫主機若為 `localhost`，進入容器後代表容器自己，必須更改。
+- API 的 session 與 log 非同步寫入 PostgreSQL；容器不會讓原本可能遺失的 log 自動變可靠。
+
+### 3. 安裝 Docker Desktop
+
+#### 3.1 Ubuntu VM 安裝 Docker 教學
+
+```text
+QNAP
+│
+└── Ubuntu VM
+    │
+    ├── Docker Engine
+    ├── Docker Compose
+    ├── Nginx
+    ├── PostgreSQL
+    └── Redis
+```
+
+Docker 安裝在 Ubuntu VM 內，不需要安裝 Docker Desktop。
+- 更新 Ubuntu
+```bash
+sudo apt update
+sudo apt upgrade -y
+```
+- 安裝 Docker：官方一鍵安裝
+```bash
+curl -fsSL https://get.docker.com | sudo sh
+```
+
+- 確認版本：
+```bash
+docker --version
+```
+
+- 將目前使用者加入 Docker 群組：避免每次都要輸入 sudo
+```bash
+sudo usermod -aG docker $USER
+```
+
+- 重新登入 Ubuntu：驗證
+```bash
+groups
+```
+
+應看到：
+```text
+docker
+```
+- 驗證 Docker：執行
+```bash
+docker run hello-world
+```
+
+若看到：
+```text
+Hello from Docker!
+```
+代表安裝成功。
+
+- 安裝 Docker Compose：新版 Docker 已內建 Compose。確認：
+```bash
+docker compose version
+```
+
+- 建立測試專案：建立目錄
+```bash
+mkdir ~/docker-test
+cd ~/docker-test
+```
+
+- 建立 compose 檔：
+```bash
+nano docker-compose.yml
+```
+
 ```yaml
 services:
-  db:
-    image: postgres:16
-    environment:
-      POSTGRES_Member: dev_Member
-      POSTGRES_PASSWORD: dev_password
-      POSTGRES_DB: FastAPI_dev
+  nginx:
+    image: nginx
+    container_name: nginx
     ports:
-      - "5432:5432"
-    volumes:
-      - pgdaTa:/var/lib/postgresql/daTa
+      - "8080:80"
+```
 
-  api:
-    build: .
-    depends_on:
-      - db
-    environment:
-      Database_URL: postgresql://dev_Member:dev_password@db:5432/FastAPI_dev
-    ports:
-      - "8000:8888"
+- 啟動容器
+```bash
+docker compose up -d
+```
 
-volumes:
-  pgdaTa:
+查看：
+```bash
+docker ps
+```
+
+應看到：
+```text
+nginx
+Up
+0.0.0.0:8080->80/tcp
+```
+
+- 測試 Nginx：Ubuntu
+```bash
+curl localhost:8080
+```
+
+應出現：
+
+```html
+Welcome to nginx!
+```
+
+- 從 Windows 存取：若 Ubuntu VM IP 為
+```text
+192.168.1.100
+```
+
+瀏覽器開啟：
+```text
+http://192.168.1.100:8080
+```
+
+即可看到 Nginx 頁面。
+
+查詢 Ubuntu IP：
+
+```bash
+hostname -I
+```
+
+- 常用 Docker 指令：查看執行中的容器
+```bash
+docker ps
+```
+
+查看所有容器：
+```bash
+docker ps -a
+```
+
+查看映像檔：
+```bash
+docker images
+```
+
+停止容器：
+```bash
+docker stop nginx
+```
+
+刪除容器：
+```bash
+docker rm nginx
+```
+
+刪除映像檔：
+```bash
+docker rmi nginx
+```
+
+查看日誌：
+```bash
+docker logs nginx
+```
+
+進入容器：
+```bash
+docker exec -it nginx bash
+```
+
+- 開機自動啟動 Docker
+```bash
+sudo systemctl enable docker
+```
+
+確認：
+```bash
+systemctl status docker
+```
+
+應顯示：
+```text
+active (running)
 ```
 
 啟動：
 ```bash
-docker compose up --build
+docker compose up -d
 ```
 
-### 本週練習
-1. 確認容器重啟後資料還在（驗證 volume 是否正確掛載）
-2. 加入 migration 自動執行的步驟（在 `api` 容器啟動時先跑 `alembic upgrade head`）
-3. 研究並寫下：production 環境下，為什麼不建議用 `--reload`，也不建議把資料庫密碼寫死在 `docker-compose.yml`
+停止：
+```bash
+docker compose down
+```
 
-### 驗收標準
-- [ ] `docker compose up` 後，API 與資料庫都能正常運作且互通
-- [ ] 重啟容器後資料不遺失
+- 完成驗證
+```bash
+docker run hello-world
+docker compose version
+docker ps
+```
+
+三項皆正常即表示 Ubuntu VM 已可正式使用 Docker。
+
+#### 3.2 Docker on WSL 2
+
+若沒有Ubuntu VM，可方便使用WSL於實體Win11機器。在系統管理員 PowerShell 執行：
+```powershell
+wsl --install
+```
+
+依提示重新開機，完成首次設定，再檢查：
+```powershell
+wsl --update
+wsl --version
+wsl --list --verbose
+```
+
+若已有 WSL，先檢查狀態，通常不需重裝。硬體需啟用虛擬化，Windows 與 WSL 版本需符合當前 Docker Desktop 要求。[Microsoft 安裝文件](https://learn.microsoft.com/en-us/windows/wsl/install)
+
+- 安裝與確認
+從 [Docker Desktop Windows 官方安裝頁](https://docs.docker.com/desktop/setup/install/windows-install/) 下載符合電腦架構的版本，安裝並啟動。使用 WSL 2 backend，確認為 Linux containers 模式。支援的 Windows 版本與硬體門檻會更新，以該頁為準。
+
+開啟新的 PowerShell：
+```powershell
+docker version
+docker compose version
+docker run --rm hello-world
+```
+
+`docker version` 應同時看到 Client 與 Server 資訊；只有 Client 不代表 Docker Engine 已啟動。
+
+>問題探討：為何不直接在Windows建立Windows container?
+
+### 4. FastAPI 專案部署到 Ubuntu Docker
+本教學假設：
+- Ubuntu 已安裝 Docker Engine 與 Docker Compose。
+- PostgreSQL 暫時保留在原本的 Windows VM。
+- 將 API 程式與前端檔案複製到 Ubuntu。
+- 以下指令在 Ubuntu Terminal 執行。
+
+#### 4.1. 準備目錄
+```bash
+mkdir -p ~/fastapi-deploy/api
+mkdir -p ~/fastapi-deploy/webui
+```
+
+將原本的檔案複製過來：
+
+| Windows 來源 | Ubuntu 目的地 |
+|---|---|
+| `C:\code\psql\api\app` | `~/fastapi-deploy/api/app` |
+| `C:\code\psql\api\requirements.txt` | `~/fastapi-deploy/api/requirements.txt` |
+| `C:\code\web\webui` 裡的檔案 | `~/fastapi-deploy/webui/` |
+
+可以使用 SFTP 工具傳送，例如 **WinSCP (Windows Secure Copy Protocol)** 最方便。不需要複製 Windows 的 `venv`。容器會重新安裝 Linux 版本的套件。
+
+完成後：
+```text
+fastapi-deploy/
+├── api/
+│   ├── app/
+│   └── requirements.txt
+└── webui/
+    ├── index.html
+    ├── js/
+    └── ...
+```
+
+#### 4.2. 調整 FastAPI 路徑
+修改 `api/app/main.py`。在 import 區加入：
+```python
+import os
+```
+
+將：
+```python
+root_path="/s115999999",
+```
+
+改為：
+```python
+root_path=os.getenv("ROOT_PATH", "/s115999999"),
+```
+
+將：
+```python
+public_directory = "C:\\code\\web\\webui"
+```
+
+改為：
+```python
+public_directory = os.getenv(
+    "PUBLIC_DIRECTORY",
+    r"C:\code\web\webui",
+)
+```
+
+容器中會使用 `/srv/webui`，不再使用 Windows 路徑。本教學直接透過 `http://Ubuntu-IP:7777` 存取，因此設定 `ROOT_PATH` 為空字串。
+
+若前端 JavaScript 寫死 `/s115999999/api/...`，也要配合改為 `/api/...`。只有當反向代理提供並移除外部前綴時，才設定該 `ROOT_PATH`。
+
+#### 4.3. 建立 Dockerfile
+>Dockerfile 用來描述如何建立容器映像檔，包括基礎環境、安裝套件、複製檔案，以及預設啟動指令。
+
+```text
+Dockerfile（建置步驟）
+    ↓ docker build
+Image（映像檔）
+    ↓ 啟動
+Container（執行中的容器）
+```
+
+```bash
+cd ~/fastapi-deploy/api
+nano Dockerfile
+```
+
+內容：
+```dockerfile
+FROM python:3.14-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+WORKDIR /srv/app
+
+COPY requirements.txt ./
+RUN python -m pip install --no-cache-dir -r requirements.txt
+
+RUN groupadd --system api \
+    && useradd --system --gid api api
+
+COPY --chown=api:api app ./app
+
+USER api
+
+EXPOSE 7777
+
+CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "7777", "--loop", "asyncio", "--no-proxy-headers"]
+```
+
+說明：
+- `COPY --chown=api:api app ./app` 複製專案內容，webui可稍後由 compose.yaml設定
+- Linux 容器不使用 Windows 的 `run.bat`。
+- 不需要 Windows 專用的 `selector_loop_factory`。
+- `0.0.0.0` 讓容器能接受外部轉入的連線。
+- 不使用 `--reload`；修改程式後重新建置。
+- 以非 root 帳號執行 API。
+- 此設定沒有反向代理，因此先不信任代理標頭。
+
+#### 4.4. 建立 .dockerignore
+```bash
+nano .dockerignore
+```
+
+內容：
+```text
+.git
+.aws
+.codex
+.agents
+.vscode
+venv
+.venv
+**/__pycache__
+*.pyc
+.env
+.env.*
+*.log
+*.dump
+*.sql.gz
+```
+
+避免把密碼、Windows 虛擬環境及備份送入建置環境。
+
+#### 4.5. 建立環境設定
+```bash
+nano .env.docker
+```
+
+內容：
+```dotenv
+DATABASE_URL=postgresql://dev_user:YOUR_URL_ENCODED_PASSWORD@192.168.1.100:5432/fastapi_dev
+
+JWT_SECRET_KEY=YOUR_EXISTING_JWT_SECRET
+SESSION_SECRET_KEY=YOUR_EXISTING_SESSION_SECRET
+
+AUTH_COOKIE_SECURE=false
+ACCESS_TOKEN_EXPIRE_SECONDS=28800
+
+PUBLIC_DIRECTORY=/srv/webui
+ROOT_PATH=
+
+GOOGLE_CLIENT_ID=YOUR_GOOGLE_CLIENT_ID
+GOOGLE_CLIENT_SECRET=YOUR_GOOGLE_CLIENT_SECRET
+GOOGLE_REDIRECT_URI=https://api.example.com/api/auth/google/callback
+AUTH_SUCCESS_REDIRECT_URL=https://api.example.com/
+```
+
+請調整：
+- `192.168.1.100`：Windows PostgreSQL VM 的實際 IP。容器中的 `localhost` 指向容器自己，不能用來連 Windows PostgreSQL。
+- 密碼：包含 `@`、`#`、`%` 等特殊字元時，需進行 URI percent encoding。
+- JWT 與 session secret：若要保留原有簽章設定，使用原本的值，不要將範例文字當正式秘密。
+- Google 設定：使用實際對外網址，且須與 Google 註冊的 callback 完全一致。
+- Ubuntu Docker Engine 也不應直接照搬 Docker Desktop 的 `host.docker.internal` 設定。
+
+限制設定檔權限：
+```bash
+chmod 600 .env.docker
+```
+- Owner : read + write (6 = 4 + 2 + 0: `rw-`)
+- Group : none
+- Others: none
+
+不要提交 `.env.docker` 到 Git。
+
+- Cookie 與 Google 登入
+一般區網 HTTP 測試可先使用：
+```dotenv
+AUTH_COOKIE_SECURE=false
+```
+
+正式 HTTPS 網站應改成：
+```dotenv
+AUTH_COOKIE_SECURE=true
+```
+
+Google OAuth 測試建議使用有 HTTPS 的正式或測試網域。不要假設區網 IP 的 HTTP callback 可以註冊使用。
+
+#### 4.6. 確認 Windows PostgreSQL 可連入
+1. Ubuntu VM 能連到 Windows VM 的 IP。
+2. PostgreSQL 有監聽可供 Ubuntu 連線的網路介面。
+3. `pg_hba.conf` 允許 Ubuntu 的實際來源 IP。
+4. Windows 防火牆允許該來源連入 TCP 5432。
+
+- Ubuntu VM → Windows 11 PostgreSQL 架構
+```text
++-------------------+
+| Windows 11 Host   |
+| PostgreSQL Server |
+| Port: 5432        |
++---------+---------+
+          ^
+          | TCP 5432
+          |
++---------+---------+
+| Ubuntu VM         |
+| psql Client       |
++-------------------+
+```
+
+- 確認 PostgreSQL 監聽，Windows PowerShell：
+
+```powershell
+netstat -ano | findstr 5432
+```
+
+結果：
+```text
+TCP 0.0.0.0:5432 LISTENING
+TCP [::]:5432    LISTENING
+```
+
+表示：
+- PostgreSQL 已啟動
+- 監聽所有 IPv4 網卡
+- 可接受遠端連線
+
+- 設定 pg_hba.conf
+查詢設定檔位置：
+```sql
+SHOW hba_file;
+```
+
+E.g. C:/Program Files/PostgreSQL/18/data/pg_hba.conf，編輯>新增：讓Ubuntu IP Address範圍可以連線 (host          DATABASE  USER  ADDRESS  METHOD)
+```conf
+host    all    all    192.168.1.0/24    scram-sha-256
+```
+
+- 確認 postgresql.conf
+設定允許遠端存取：
+```conf
+listen_addresses='*'
+```
+
+- Ubuntu 安裝 PostgreSQL Client
+```bash
+sudo apt update
+sudo apt install postgre*ql-client -y
+```
+
+- Ubuntu 連線 PostgreSQL
+```bash
+psql -h <WIN11_IP> -p 5432 -U postgres -d postgres
+```
+
+範例：
+```bash
+psql -h 192.168.1.10 -U postgres -d postgres
+```
+連線成功 ✅
+
+- 驗證連線
+```sql
+SELECT version();
+SELECT current_database();
+SELECT current_user;
+SELECT inet_client_addr(), inet_server_addr();
+```
+- 未來 Docker
+```text
++-------------------+
+| Ubuntu VM         |
+| Docker Container  |
++---------+---------+
+          |
+          | DATABASE_URL
+          v
++-------------------+
+| Windows 11        |
+| PostgreSQL        |
+| Port 5432         |
++-------------------+
+```
+
+```env
+DATABASE_URL=postgresql://postgres:password@192.168.1.10:5432/postgres
+```
+
+成功項目：
+- ✅ Ubuntu VM 網路正常
+- ✅ Windows PostgreSQL 啟動
+- ✅ PostgreSQL 監聽 0.0.0.0:5432
+- ✅ `pg_hba.conf` 設定完成
+- ✅ Ubuntu 安裝*`postgresql-client`
+- ✅ `psql` 成功連線 Windows PostgreSQL
+- ✅ 成功執行 SQL 查詢
+
+#### 4.7. 建立 compose.yaml
+在 `~/fastapi-deploy/api` 建立：
+```bash
+nano compose.yaml
+```
+
+內容：
+
+```yaml
+name: fastapi-project
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    image: fastapi-project:1.0
+
+    env_file:
+      - path: .env.docker
+        format: raw
+
+    ports:
+      - "7777:7777"
+
+volumes:
+      - type: bind
+        source: ../webui
+        target: /srv/webui
+        read_only: true
+        bind:
+          create_host_path: false
+
+    restart: unless-stopped
+    stop_grace_period: 15s
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+```
+
+此處：
+- Ubuntu 的 7777 對應容器的 7777。
+- `../webui` 會唯讀掛載到 `/srv/webui`。
+- 沒有建立新的 PostgreSQL 容器，沿用 Windows 資料庫。
+- Port 會發布到主機網路介面，請搭配 VM 網路及防火牆限制來源；Docker 發布的 Port 不應只依賴 UFW 規則保護。
+- `format: raw` 需要 Docker Compose 2.30.0 以上，保留秘密中的 `$` 等字元；環境檔中的值請勿額外加引號。
+
+確認版本：
+```bash
+docker compose version
+```
+
+#### 4.8. 建置與啟動
+
+```bash
+cd ~/fastapi-deploy/api
+
+docker compose config --quiet
+docker compose build --pull
+docker compose up -d
+docker compose ps
+docker compose logs --tail 100 api
+```
+
+第一次建置會下載映像與安裝套件。若出現套件版本或 Linux wheel 不相容錯誤，需依建置訊息處理 `requirements.txt`，不要直接忽略。
+
+#### 4.9. 驗證 API
+
+在 Ubuntu 執行：
+```bash
+curl http://localhost:7777/api/health
+curl http://localhost:7777/api/version
+```
+
+健康檢查預期：
+```json
+{"status":"ok"}
+```
+
+其他電腦使用：
+```text
+http://Ubuntu-IP:7777/
+http://Ubuntu-IP:7777/api/docs
+```
+
+例如：
+```text
+http://192.168.1.50:7777/api/docs
+```
+
+若區網無法開啟，檢查 Ubuntu VM 是 bridge 還是 NAT 模式；NAT 可能需要額外 Port forwarding。
+
+#### 4.10. 驗證 PostgreSQL 與 Logging
+
+`/api/health` 成功不代表 PostgreSQL 正常，因為它本身不查資料庫。檢查容器的資料庫連線：
+```bash
+docker compose exec api python -c "import os, psycopg; c=psycopg.connect(os.environ['DATABASE_URL'], connect_timeout=3); print(c.execute('SELECT current_database(), current_user, current_schema()').fetchone()); c.close()"
+```
+
+查看寫入錯誤：
+```bash
+docker compose logs --tail 100 api
+```
+
+確認沒有：
+```text
+Failed to persist API session/log
+```
+
+再用有查詢權限的 SQL 帳號檢查：
+```sql
+SELECT *
+FROM public.api_sessions
+ORDER BY started_at DESC
+LIMIT 10;
+
+SELECT *
+FROM public.api_logs
+ORDER BY id DESC
+LIMIT 20;
+```
+
+目前 log 在回應送出後非同步寫入；資料庫故障時仍可能漏記，Docker 不會自動重試補寫。
+
+#### 4.11. 更新程式
+將新程式複製到 Ubuntu 後：
+```bash
+cd ~/fastapi-deploy/api
+docker compose up -d --build
+```
+
+只修改 `.env.docker`：
+```bash
+docker compose up -d --force-recreate
+```
+
+修改掛載的前端檔案通常不需要重建映像，但瀏覽器可能需要清除快取。單純 `docker compose restart` 不會重新建置映像或重新讀入新的環境變數。
+
+#### 4.12. 常用管理指令
+
+```bash
+# 查看狀態
+docker compose ps
+
+# 持續查看日誌；Ctrl+C 只停止查看
+docker compose logs -f api
+
+# 停止容器
+docker compose stop
+
+# 啟動已停止的容器
+docker compose start
+
+# 移除此 Compose 的容器與網路
+docker compose down
+```
+
+`docker compose down` 不會刪除 Windows PostgreSQL，也不會刪除掛載的 `webui` 原始檔。
+
+#### 4.13. 部署完成的確認項目
+- `/api/health` 可以正常回應。
+- 前端網頁與 JavaScript 可以載入。
+- 需要資料庫的 API 可以正常查詢。
+- session 與 log 寫入正確的 schema。
+- Google OAuth 使用正確的 HTTPS callback。
+- PostgreSQL 僅允許必要來源連線。
+- `.env.docker` 沒有進 Git 或映像檔。
+- 正式服務已配置 HTTPS、備份與日誌保存期限。
+
+這份流程只搬移 API 與前端；PostgreSQL 仍在 Windows VM，因此該 VM 停機時，依賴資料庫的功能與 logging 也會受到影響。
+
+### 常用操作與更新
+
+| 操作 | 指令 | 說明 |
+|---|---|---|
+| 查看服務 | `docker compose ps` | 查看容器狀態與 Port |
+| 追蹤日誌 | `docker compose logs -f api` | Ctrl+C 結束追蹤，不停止服務 |
+| 停止 | `docker compose stop` | 保留容器 |
+| 再啟動 | `docker compose start` | 啟動已停止的容器 |
+| 重啟 | `docker compose restart api` | 不會套用新的 image 或環境變數設定 |
+| 更新程式 | `docker compose up -d --build` | 重建映像並重建需要更新的容器 |
+| 更新 env | `docker compose up -d --force-recreate` | 重新讀入 `.env.docker` |
+| 移除服務容器 | `docker compose down` | 不會刪除本機 PostgreSQL 或掛入的前端檔案 |
+
+- 修改 Python 程式需重新 build；前端是 bind mount，主機檔案修改通常會直接反映，但瀏覽器仍可能有快取。
+- 需要回復舊版本時，保留先前的 image tag，將 `image` 改回該版本後，用 `docker compose up -d --no-build` 啟動。程式版本回復不會自動還原資料庫 schema，所以資料庫變更仍需另行管理。
+
+### 常見問題
+
+| 現象 | 優先檢查 |
+|---|---|
+| Docker daemon 無法連線 | Docker Desktop 是否啟動、WSL or Ubuntu 是否正常 |
+| 7777 已被使用 | 是否仍有本機 Uvicorn；或將主機映射改為 `127.0.0.1:17777:7777`，並同步調整 OAuth URL |
+| `Directory ... does not exist` | 是否完成 `PUBLIC_DIRECTORY` 程式修改、掛載來源是否存在 |
+| 容器能開 health，但查資料失敗 | DATABASE_URL、主機位址、PostgreSQL 監聽與權限 |
+| log 沒出現 | 查看容器 traceback、確認 schema、確認回應後寫入是否失敗 |
+| Swagger 找不到 OpenAPI | `ROOT_PATH` 是否設為空；代理是否正確移除前綴 |
+| Google 登入失敗 | Client 設定、callback URI、Cookie Secure、網域與協定 |
+| 重啟後還是舊設定 | `restart` 不會重讀 env，改用 `up -d --force-recreate` |
+| 前端正常但按鈕 API 404 | 前端是否寫死 `/s115999999` 或舊的 API URL |
+
+### 使用 Docker 的優點與代價
+
+| 優點 | 對此專案的意義 |
+|---|---|
+| 環境較一致 | Python 與套件由映像檔決定，減少主機 venv 差異 |
+| 隔離依賴 | 不需在 Windows 全域安裝此 API 的套件 |
+| 更新較可控 | 建立版本映像，能保留舊版本供回復 |
+| 搬遷較方便 | 日後可將 Linux 映像部署到相容的 Linux Docker 主機 |
+
+| 代價或限制 | 實際影響 |
+|---|---|
+| 需要學習額外概念 | 多了映像、網路、掛載、Compose 與日誌管理 |
+| Windows 上有額外資源消耗 | Docker Desktop 與 WSL 2 會使用記憶體、CPU 與磁碟 |
+| 路徑與網路變複雜 | Windows 路徑、容器 localhost、資料庫來源位址都需調整 |
+| 不會自動解決資安與可靠性 | 仍需 HTTPS、最小權限、秘密管理、備份、監控與 log 保留策略 |
+| 本教學不是完全可攜 | 前端仍是 Windows bind mount，資料庫仍在主機；搬機需另外處理 |
+| Desktop 不等於正式服務平台 | 主機休眠、登出後啟動方式、更新與故障仍影響可用性 |
+
+Docker Desktop 有授權條件，組織使用前應確認適用方案；不要假設所有商業用途均免費。[Docker 官方方案說明](https://www.docker.com/pricing/faq/)
+
+### 正式對外部署前
+
+本教學的 localhost 綁定適合 Windows 11 本機驗證。若要長期對外服務，建議將相同 API 映像部署到持續運作的伺服器，再配置反向代理與 HTTPS。
+
+需要對外開放時，才評估修改 `ports` 綁定、防火牆與可信任代理。不要直接把 PostgreSQL 開放到公網，也不要為了測試讓 API 使用資料庫管理者帳號。
+
+API 程式與 PostgreSQL 資料應分別備份；容器映像不包含外部資料庫。重要交易的稽核紀錄仍應與業務 transaction 一起提交，不能因為放進 Docker 就依賴背景 log 一定成功。
+
+### 本文件驗證範圍
+
+內容依目前 `app/main.py`、資料庫連線、OAuth、middleware、requirements 與 SQL 檔案整理，並參考上述官方文件。此工作環境未找到 Docker CLI，因此尚未實際 build 或啟動容器；完成文件中的程式修改與設定後，請依第 10、11 節逐項驗證。
 
 ---
 
@@ -3734,8 +4503,8 @@ docker compose up --build
 2. **文件補齊**：撰寫一份 `README.md`，說明專案架構、如何啟動、API 一覽（可搭配 `/docs` 的 Swagger UI）
 3. **CI 基礎**：用 GitHub Actions 設定一個簡單的 workflow，每次 push 自動執行 `pytest`
 4. **部署嘗試**（擇一）：
-   - 部署到 Render / Railway 等平台的免費方案
-   - 或在自己的雲端主機用 docker-compose 跑起來
+  - 部署到 Render / Railway 等平台的免費方案
+  - 或在自己的雲端主機用 docker-compose 跑起來
 5. **架構回顧**：以你的 software architect 背景，寫一頁簡短的技術筆記，評估這個專案目前的**架構限制**（例如：沒有 rate limiting、沒有 cache layer、沒有背景任務佇列），並列出如果要正式上線，你會優先補強哪三項
 
 ### 驗收標準
