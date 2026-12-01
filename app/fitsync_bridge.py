@@ -64,6 +64,24 @@ def map_to_fitsync_path(path: str) -> str | None:
             return rest
         return "/dashboard" + rest
 
+    # 舊 LIFF Endpoint：/fitsync → 訓練清單；/fitsync/dashboard → 儀表板
+    if path == "/fitsync" or path.startswith("/fitsync/"):
+        rest = path[len("/fitsync") :] or "/"
+        if rest in ("", "/"):
+            return "/"
+        if rest == "/index.html":
+            return "/"
+        if rest == "/dashboard" or rest.startswith("/dashboard/"):
+            drest = rest[len("/dashboard") :] or "/"
+            if drest in ("", "/"):
+                return "/dashboard"
+            if drest.startswith("/api") or drest.startswith("/static"):
+                return drest
+            return "/dashboard" + drest
+        if rest.startswith("/api") or rest.startswith("/static"):
+            return rest
+        return rest
+
     return None
 
 
