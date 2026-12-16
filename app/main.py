@@ -33,6 +33,7 @@ from app.routers.auth import router as auth_router
 from app.routers.menu import router as menu_router
 from app.routers.notes import legacy_router, router as notes_router
 from app.routers.objectlist import router as objectlist_router
+from app.routers.exercise import router as exercise_router
 from app.routers.scan import router as scan_router
 from app.routers.subclass import router as subclass_router
 
@@ -177,6 +178,7 @@ app.include_router(subclass_router, prefix="/api")
 app.include_router(objectlist_router, prefix="/api")
 app.include_router(menu_router, prefix="/api")
 app.include_router(scan_router, prefix="/api")
+app.include_router(exercise_router, prefix="/api")
 app.include_router(auth_router, prefix="/api")
 
 

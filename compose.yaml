@@ -13,6 +13,8 @@ services:
         format: raw
     ports:
       - "7777:7777"
+    environment:
+      EXERCISE_DATA_DIR: /srv/exercise
     volumes:
       # 與 fastapi-backend 同層的 webui-lab → 容器內 /srv/webui
       - type: bind
@@ -21,6 +23,12 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      # 踮腳影片與標註。主機上的 worker 讀同一份資料夾。
+      - type: bind
+        source: ../data/exercise
+        target: /srv/exercise
+        bind:
+          create_host_path: true
     extra_hosts:
       # Docker Desktop：讓容器用 host.docker.internal 連主機 Postgres
       - "host.docker.internal:host-gateway"
