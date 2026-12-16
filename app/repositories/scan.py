@@ -118,6 +118,23 @@ def create_footprint(
     return _row_to_footprint(row)
 
 
+def get_footprint_for_side(session_id: int, mid: int, foot_side: str) -> dict | None:
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                f"""
+                SELECT {_FOOTPRINT_COLS}
+                FROM footprint
+                WHERE session_id = %s AND mid = %s AND foot_side = %s
+                """,
+                (session_id, mid, foot_side),
+            )
+            row = cur.fetchone()
+    if row is None:
+        return None
+    return _row_to_footprint(row)
+
+
 def get_footprint(fid: int, mid: int | None = None) -> dict | None:
     with get_connection() as conn:
         with conn.cursor() as cur:

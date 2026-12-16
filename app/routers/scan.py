@@ -145,11 +145,11 @@ async def upload_foot(
             foot_side=foot_side,
             title=title,
         )
-    except UniqueViolation as exc:
-        raise HTTPException(
-            status_code=409,
-            detail="This foot already exists in the session",
-        ) from exc
+    except UniqueViolation:
+        # 同一輪已經傳過這隻腳：覆蓋照片並重新分析，不擋重拍。
+        row = scan_repo.get_footprint_for_side(session_id, member["id"], foot_side)
+        if row is None:
+            raise HTTPException(status_code=409, detail="這隻腳已經在這一次掃描裡，請重開掃描再試")
 
     dest_dir = footprint_dir(member["id"], session_id, row["fid"])
     dest = dest_dir / "input.png"

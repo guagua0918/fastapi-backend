@@ -15,6 +15,7 @@ services:
       - "7777:7777"
     environment:
       EXERCISE_DATA_DIR: /srv/exercise
+      FOOTPRINT_DATA_DIR: /srv/footprints
     volumes:
       # 與 fastapi-backend 同層的 webui-lab → 容器內 /srv/webui
       - type: bind
@@ -27,6 +28,12 @@ services:
       - type: bind
         source: ../data/exercise
         target: /srv/exercise
+        bind:
+          create_host_path: true
+      # 與主機上的 CV worker 共用同一份足印圖。
+      - type: bind
+        source: ../data/footprints
+        target: /srv/footprints
         bind:
           create_host_path: true
     extra_hosts:
