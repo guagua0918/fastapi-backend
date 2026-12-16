@@ -153,5 +153,12 @@ def update_current_member(
 @router.post("/logout")
 def logout() -> Response:
     response = Response(status_code=status.HTTP_204_NO_CONTENT)
-    response.delete_cookie(COOKIE_NAME, path="/")
+    # 必須和 set_cookie 的 path / Secure / HttpOnly / SameSite 一致，瀏覽器才會刪掉。
+    response.delete_cookie(
+        COOKIE_NAME,
+        path="/",
+        secure=_cookie_secure(),
+        httponly=True,
+        samesite="lax",
+    )
     return response
