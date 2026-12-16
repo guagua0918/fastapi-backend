@@ -23,24 +23,51 @@ def upsert_google_member(
     picture: str | None,
     email_verified: bool,
 ) -> dict:
-    """只更新 Google 欄位；不碰 display_name、line_user_id。"""
+    """同一個 Google 或同一個信箱回到同一筆會員，並保留已綁的 LINE。"""
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
                 f"""
-                INSERT INTO member (google_sub, email, name, picture, email_verified)
-                VALUES (%s, %s, %s, %s, %s)
-                ON CONFLICT (google_sub) DO UPDATE
-                SET email = EXCLUDED.email,
-                    name = EXCLUDED.name,
-                    picture = EXCLUDED.picture,
-                    email_verified = EXCLUDED.email_verified,
+                UPDATE member
+                SET email = %s,
+                    email_verified = %s,
+                    name = COALESCE(name, %s),
+                    picture = COALESCE(picture, %s),
                     updated_at = now()
+                WHERE google_sub = %s
                 RETURNING {_PROFILE_RETURNING}
                 """,
-                (google_sub, email, name, picture, email_verified),
+                (email, email_verified, name, picture, google_sub),
             )
             row = cur.fetchone()
+            if row is None:
+                cur.execute(
+                    f"""
+                    UPDATE member
+                    SET google_sub = %s,
+                        email = %s,
+                        email_verified = %s,
+                        name = COALESCE(name, %s),
+                        picture = COALESCE(picture, %s),
+                        updated_at = now()
+                    WHERE google_sub IS NULL
+                      AND email IS NOT NULL
+                      AND lower(email) = lower(%s)
+                    RETURNING {_PROFILE_RETURNING}
+                    """,
+                    (google_sub, email, email_verified, name, picture, email),
+                )
+                row = cur.fetchone()
+            if row is None:
+                cur.execute(
+                    f"""
+                    INSERT INTO member (google_sub, email, name, picture, email_verified)
+                    VALUES (%s, %s, %s, %s, %s)
+                    RETURNING {_PROFILE_RETURNING}
+                    """,
+                    (google_sub, email, name, picture, email_verified),
+                )
+                row = cur.fetchone()
         conn.commit()
     return _to_profile(row)
 
@@ -51,24 +78,51 @@ def upsert_line_member(
     name: str | None,
     picture: str | None,
 ) -> dict:
-    """LIFF 驗完 ID Token 後寫入／更新；不覆蓋已綁的 google_sub。"""
+    """同一個 LINE，或信箱對到已有的 Gmail 會員，就寫進那一筆，不另開帳號。"""
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
                 f"""
-                INSERT INTO member (line_user_id, email, name, picture, email_verified)
-                VALUES (%s, %s, %s, %s, true)
-                ON CONFLICT (line_user_id) DO UPDATE
-                SET email = COALESCE(EXCLUDED.email, member.email),
-                    name = COALESCE(EXCLUDED.name, member.name),
-                    picture = COALESCE(EXCLUDED.picture, member.picture),
+                UPDATE member
+                SET email = COALESCE(email, %s),
+                    name = COALESCE(name, %s),
+                    picture = COALESCE(picture, %s),
                     email_verified = true,
                     updated_at = now()
+                WHERE line_user_id = %s
                 RETURNING {_PROFILE_RETURNING}
                 """,
-                (line_user_id, email, name, picture),
+                (email, name, picture, line_user_id),
             )
             row = cur.fetchone()
+            if row is None and email:
+                cur.execute(
+                    f"""
+                    UPDATE member
+                    SET line_user_id = %s,
+                        email = COALESCE(email, %s),
+                        name = COALESCE(name, %s),
+                        picture = COALESCE(picture, %s),
+                        email_verified = true,
+                        updated_at = now()
+                    WHERE line_user_id IS NULL
+                      AND email IS NOT NULL
+                      AND lower(email) = lower(%s)
+                    RETURNING {_PROFILE_RETURNING}
+                    """,
+                    (line_user_id, email, name, picture, email),
+                )
+                row = cur.fetchone()
+            if row is None:
+                cur.execute(
+                    f"""
+                    INSERT INTO member (line_user_id, email, name, picture, email_verified)
+                    VALUES (%s, %s, %s, %s, true)
+                    RETURNING {_PROFILE_RETURNING}
+                    """,
+                    (line_user_id, email, name, picture),
+                )
+                row = cur.fetchone()
         conn.commit()
     return _to_profile(row)
 
