@@ -4,8 +4,6 @@ from pydantic import BaseModel, Field
 from app.core.exceptions import AppException
 from app.core.security import get_current_member
 from app.repositories import menu as menu_repo
-from app.repositories import objectlist as objectlist_repo
-from app.schemas.objectlist import ObjectListPage
 
 router = APIRouter(prefix="/menu", tags=["menu"], dependencies=[Depends(get_current_member)])
 
@@ -30,16 +28,6 @@ def read_my_menu(member: dict = Depends(get_current_member)) -> dict:
     menu = menu_repo.get_or_create_my_menu(member["id"], label=str(raw))
     menu["label"] = "我的菜單"
     return menu
-
-
-@router.get("/me/items", response_model=ObjectListPage)
-def list_my_menu_items(
-    member: dict = Depends(get_current_member),
-    page: int = 1,
-    size: int = 50,
-) -> dict:
-    menu = menu_repo.get_or_create_my_menu(member["id"])
-    return objectlist_repo.list_by_cid_page(menu["cid"], q=None, page=page, size=size)
 
 
 @router.post("/me/items")
