@@ -102,6 +102,10 @@ def redoc_ui():
         title=app.title + " - ReDoc",
     )
 
+# 前端檔案每次都向伺服器確認 ETag，改版後不會卡在舊的 js/css。
+NO_CACHE = "no-cache"
+
+
 # 擴充 StaticFiles：只允許前端需要的靜態資源（html/css/js，以及 js、json 目錄）
 # SPA 路由（無副檔名）一律回 index.html；storage 等獨立頁仍補 .html
 class HtmlCssOnlyStaticFiles(StaticFiles):
@@ -118,6 +122,11 @@ class HtmlCssOnlyStaticFiles(StaticFiles):
     }
 
     async def get_response(self, path: str, scope: dict) -> PlainTextResponse:
+        response = await self._get_response(path, scope)
+        response.headers["Cache-Control"] = NO_CACHE
+        return response
+
+    async def _get_response(self, path: str, scope: dict) -> PlainTextResponse:
         if path and not Path(path).suffix:
             route = path.replace("\\", "/").rstrip("/").split("/")[-1]
             target = "index.html" if route in self.spa_routes else f"{path}.html"
@@ -168,7 +177,7 @@ def create_item(item: Item) -> Item:
 @app.get("/liff/foot/", include_in_schema=False)
 def serve_liff_foot() -> FileResponse:
     """LINE LIFF Endpoint：與課程版同一份 SPA（相對 api/ 仍指向站台根需用 Endpoint＝站台根或隧道根）。"""
-    return FileResponse(public_directory / "index.html")
+    return FileResponse(public_directory / "index.html", headers={"Cache-Control": NO_CACHE})
 
 
 app.include_router(api_router) # health / version / items
@@ -184,7 +193,7 @@ app.include_router(auth_router, prefix="/api")
 
 @app.get("/", include_in_schema=False)
 def serve_index() -> FileResponse:
-    return FileResponse(public_directory / "index.html")
+    return FileResponse(public_directory / "index.html", headers={"Cache-Control": NO_CACHE})
 
 
 app.mount(

@@ -1,4 +1,5 @@
 import os
+import time
 
 import httpx
 from authlib.integrations.starlette_client import OAuth
@@ -73,6 +74,9 @@ async def google_callback(request: Request):
         email_verified=True,
     )
     destination = os.getenv("AUTH_SUCCESS_REDIRECT_URL", "/")
+    # 每次登入換一個網址，瀏覽器就不會拿快取裡的舊首頁；前端 router 會把參數拿掉。
+    separator = "&" if "?" in destination else "?"
+    destination = f"{destination}{separator}login={int(time.time())}"
     response = RedirectResponse(url=destination, status_code=status.HTTP_303_SEE_OTHER)
     response.set_cookie(
         key=COOKIE_NAME,
