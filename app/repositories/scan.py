@@ -118,6 +118,25 @@ def create_footprint(
     return _row_to_footprint(row)
 
 
+def list_confirmed_csi(mid: int) -> list[dict]:
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT fid, session_id, foot_side, created_at, csi_value, is_flat
+                FROM footprint
+                WHERE mid = %s
+                  AND processing_status = 'user_confirmed'
+                  AND csi_value IS NOT NULL
+                ORDER BY created_at, fid
+                """,
+                (mid,),
+            )
+            rows = cur.fetchall()
+    keys = ["fid", "session_id", "foot_side", "created_at", "csi_value", "is_flat"]
+    return [dict(zip(keys, row)) for row in rows]
+
+
 def get_footprint_for_side(session_id: int, mid: int, foot_side: str) -> dict | None:
     with get_connection() as conn:
         with conn.cursor() as cur:

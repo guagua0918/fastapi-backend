@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel, Field
 
 
@@ -39,3 +41,17 @@ class FootprintOut(BaseModel):
     csi_value: float | None = None
     is_flat: bool | None = None
     status_message: str = Field(default="")
+
+
+class CsiHistoryItem(BaseModel):
+    fid: int
+    session_id: int
+    foot_side: str
+    created_at: datetime
+    csi_value: float
+    is_flat: bool | None = None
+
+
+class CsiHistoryOut(BaseModel):
+    flat_threshold: float
+    items: list[CsiHistoryItem]

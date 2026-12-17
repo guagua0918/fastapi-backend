@@ -15,7 +15,13 @@ from app.core.csi_constants import (
 from app.core.security import get_current_member
 from app.core.storage import footprint_dir, relative_to_data, resolve_data_path
 from app.repositories import scan as scan_repo
-from app.schemas.scan import FootprintConfirm, FootprintOut, PointPair, ScanSessionOut
+from app.schemas.scan import (
+    CsiHistoryOut,
+    FootprintConfirm,
+    FootprintOut,
+    PointPair,
+    ScanSessionOut,
+)
 
 router = APIRouter(prefix="/scan", tags=["scan"], dependencies=[Depends(get_current_member)])
 
@@ -103,6 +109,15 @@ def _mean_correction(cv: PointPair, user: PointPair, w: int, h: int) -> float:
     ]
     total = sum(math.hypot((a - c) * w, (b - d) * h) for a, b, c, d in pairs)
     return total / 4.0
+
+
+@router.get("/history", response_model=CsiHistoryOut)
+def read_csi_history(member: dict = Depends(get_current_member)) -> dict:
+    """已按「確定」存檔的足印 CSI，依時間排序。"""
+    return {
+        "flat_threshold": FLAT_THRESHOLD,
+        "items": scan_repo.list_confirmed_csi(member["id"]),
+    }
 
 
 @router.post("/sessions", response_model=ScanSessionOut, status_code=status.HTTP_201_CREATED)
