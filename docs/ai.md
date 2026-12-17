@@ -716,3 +716,75 @@ W10 是「給人看的錯誤」跟「給維運看的 log」分開。
 答案與 `psql.md` W10「#### 本週筆記（足弓／錯誤處理與 Logging）」同一份，不另寫第二套。
 
 ---
+
+# W11–W15
+## 1. 這段期間 Project Goal
+同站掛 FitSync 時先搞清「加欄遷移」跟「整庫搬遷」；以及錯誤 JSON 鍵名、Docker 連主機 DB／掛 volume、API 與影像 worker 分工。  
+（與 `webui-lab/docs/ai.md` 的 W11–W15 對看。不另開單週標題。）
+
+## 2. 完成
+- [x] `member_line.sql`（`line_user_id`）；FitSync 尚未整庫併入 PG
+- [x] 錯誤回應統一 `{error, path}`；前端改讀 `error`
+- [x] compose 掛資料目錄；API 容器用 `host.docker.internal` 連主機 PG
+- [x] 影像處理在主機 worker，與 API 共用資料目錄
+
+## 3. 問 AI 的重要問題
+- [x] Q1 加欄遷移跟整庫搬遷差在哪？
+- [x] Q2 後端是 `{error,path}`，前端讀 `detail`，為什麼只看到「HTTP 409」？
+- [x] Q3 Docker 裡為什麼不能 `DATABASE_URL=...@localhost`？目錄為什麼要掛 volume？
+- [x] Q4 為什麼 OpenCV 不放進 API image，要另開主機 worker？
+
+### Q1
+- Prompt:
+`ALTER TABLE` 加 `line_user_id` 這種腳本，跟一次性把 FitSync（MSSQL）整庫搬到 PostgreSQL，差在哪？什麼時候用哪個？
+
+- AI 建議摘要:
+加欄遷移：改動小、可重複執行（先檢查欄位是否存在）、易回滾，適合「既有表多一個用途」。整庫搬遷：型別／預設值／交易／預存程序都不一樣，還要雙寫或停機切換，測試面大。同站同 port ≠ 已經同一資料庫。
+
+- 我驗證的方法:
+跑 `member_line.sql` 後 PG `member` 有 `line_user_id`；FitSync 儀表板仍打 MSSQL，`member_profile` 可回 `data: null`（兩邊人還沒對齊）。
+
+- 最後我採用 / 修改 / 拒絕了什麼:
+先加欄綁 LINE；拒絕在沒盤點表與型別前整包搬 FitSync。
+
+### Q2
+- Prompt:
+後端錯誤 JSON 是 `{error, path}`，前端卻讀 `body.detail`，為什麼畫面上常只看到「HTTP 409」這種沒內容的字？
+
+- AI 建議摘要:
+本站用統一 exception handler 把訊息放在 `error`；Starlette／舊習慣才是 `detail`。前端沒對齊就只剩 status 碼字串。
+
+- 我驗證的方法:
+故意打會失敗的 scan／auth API，看 Response JSON 鍵名與 UI 文案。
+
+- 最後我採用 / 修改 / 拒絕了什麼:
+採用前端讀 `error || detail`；後端維持 `{error, path}`。
+
+### Q3
+- Prompt:
+API 在 Docker、Postgres 在主機時，`DATABASE_URL` 為什麼不能寫 `localhost`？寫檔出現權限／找不到目錄，跟 volume 有什麼關係？和主機 worker 為什麼要同一份資料夾？
+
+- AI 建議摘要:
+容器內的 `localhost` 是容器自己，不是 Windows 主機；連主機 PG 用 `host.docker.internal`。圖檔若指向未掛載路徑會寫失敗。掛上主機目錄並設 env，worker 與 API 才讀得到同一棵樹。
+
+- 我驗證的方法:
+`docker exec` 寫入測試；對比 `.env`／`.env.docker`；compose 掛載後上傳成功。
+
+- 最後我採用 / 修改 / 拒絕了什麼:
+採用 `host.docker.internal`＋掛 volume；拒絕在容器內另建孤立資料目錄。
+
+### Q4
+- Prompt:
+影像上傳在 API 容器，OpenCV 卻在主機 worker——為什麼不把 cv2 塞進 API image？工作狀態誰改？
+
+- AI 建議摘要:
+影像依賴重、與 API 生命週期不同；用共用目錄當簡易佇列。API 寫上傳與狀態，worker 寫追蹤／摘要。容器保持精簡、重建快。
+
+- 我驗證的方法:
+看資料目錄、worker log、狀態流轉。
+
+- 最後我採用 / 修改 / 拒絕了什麼:
+採用主機 worker＋共用目錄；拒絕為方便把整套 OpenCV 塞進 API image。
+
+
+---
