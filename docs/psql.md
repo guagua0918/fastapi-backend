@@ -1,9 +1,10 @@
+[GitHub](https://github.com/guagua0918/fastapi-backend)
+
 # FastAPI + PostgreSQL 後端系統開發：12 週實作課程
 
 > 針對已有全端開發與系統架構背景的學習者設計，跳過基礎語法複習，直接進入後端系統的實務建構。每週包含：學習目標、為什麼這樣安排、實作步驟、本週練習、驗收標準。
 
 ## 總覽
-
 
 | 週次  | 主題                                 | 產出                           |
 | --- | ---------------------------------- | ---------------------------- |
@@ -20,14 +21,9 @@
 | W11 | Docker 化                           | docker-compose 一鍵啟動 API + DB |
 | W12 | 部署與整合專題                            | 完整可展示的後端專案                   |
 
-
 ---
 
-
-
 ## W1：FastAPI 專案架構與基礎 API
-
-
 
 ### 學習目標
 
@@ -124,8 +120,6 @@ git merge origin/main --allow-unrelated-histories
 git push -u origin main
 ```
 
-
-
 ### 驗收標準
 
 - [x] `/docs` 能正常開啟並看到自訂端點
@@ -133,8 +127,6 @@ git push -u origin main
 - [x] 了解建立根目錄的 .gitignore，涵蓋：Python 虛擬環境與快取、pytest、coverage、mypy、ruff 產物、.env 設定檔、FastAPI/Uvicorn log、PostgreSQL 本地資料與備份、VS Code、IDE 與作業系統檔案
 - [x] 學會 `.gitignore`：`!` 取消忽略，例如 !.env.example 會保留範例設定檔。
 - [x] add .env.example，並commit and push確認出現自github repo。
-
-
 
 ### 本週筆記
 
@@ -144,11 +136,7 @@ git push -u origin main
 
 ---
 
-
-
 ## W2：PostgreSQL 安裝與連線
-
-
 
 ### 學習目標
 
@@ -254,8 +242,6 @@ DATABASE_URL=postgresql://dev_user:your_password@localhost:5433/fastapi_dev
 
 > ZIP 版本不會自動建立 Windows Service，因此每次使用前需要執行 `pg_ctl start`。若要讓 PostgreSQL 開機自動啟動，通常需要系統管理員協助建立服務。
 
-
-
 #### 建立開發用資料庫與使用者
 
 ```sql: add file .\psql\createdb.sql
@@ -316,15 +302,11 @@ python .\app\core\db_test.py
 1. 用 `psql` 指令手動建立一個 `notes` table（欄位：`id`, `title`, `content`, `created_at`）；用 `INSERT` 手動塞3筆資料，再用 `SELECT` 查回來
 2. New REST api: /note/{id}
 
-
-
 ### 驗收標準
 
 - [x] Python 程式能成功連上 PostgreSQL
 - [x] 能說明為什麼密碼要放在 `.env` 而不是寫死在程式碼裡（對應你熟悉的環境變數管理概念）
 - [x] Test API and data format (了解Swagger用法，具備測試API能力)
-
-
 
 ### 本週筆記（venv／pg_ctl／流程見 `ai.md` W02）
 
@@ -334,21 +316,15 @@ python .\app\core\db_test.py
 
 ---
 
-
-
 ## PostgreSQL 基本操作：流程、原理、區別
 
-
-
 ### 三角色先分清
-
 
 | 工具          | 本質               | 類比        |
 | ----------- | ---------------- | --------- |
 | `pg_ctl`    | 開／關「資料庫伺服器」行程    | 開門／關門     |
 | `psql`      | 進門後用文字下 SQL、管理指令 | 進門辦事（終端機） |
 | **pgAdmin** | 同一件事的圖形介面        | 進門辦事（視窗）  |
-
 
 `psql` 和 pgAdmin **都是客戶端**，都要連上已經在跑的伺服器。伺服器沒開，兩者都連不上。
 
@@ -361,11 +337,7 @@ python .\app\core\db_test.py
 
 ---
 
-
-
 ## 日常標準流程（本機 ZIP · 5433）
-
-
 
 ### 1. 開伺服器（PowerShell，不必進 venv）
 
@@ -383,8 +355,6 @@ python .\app\core\db_test.py
 & "$env:USERPROFILE\pgsql\bin\pg_ctl.exe" -D "$env:USERPROFILE\pgsql-data" status
 ```
 
-
-
 ### 2A. 用終端機辦事（課程主練）
 
 ```powershell
@@ -400,8 +370,6 @@ SELECT current_user, current_database();
 SELECT * FROM notes;
 \q                           -- 離開（回到 PowerShell）
 ```
-
-
 
 ### 2B. 用圖形介面辦事（方便看）
 
@@ -428,26 +396,25 @@ API 用 `.env` 的 `DATABASE_URL` 連同一台 5433。
 
 ---
 
-
-
 ## 原理（為什麼要這樣）
 
 1. **伺服器常駐**
-  `pg_ctl start` 把 `postgres.exe` 跑起來，聽某個埠（你是 5433）。資料存在 `pgsql-data` 目錄，不是存在 `psql` 裡。
+
+   `pg_ctl start` 把 `postgres.exe` 跑起來，聽某個埠（你是 5433）。資料存在 `pgsql-data` 目錄，不是存在 `psql` 裡。
 2. **連線＝帳號 + 庫 + 認證**
-  客戶端帶：主機、埠、使用者、密碼、要進哪個 database。  
-   `pg_hba.conf` 決定「要不要密碼」（你現在是 `scram-sha-256`）。
+
+   客戶端帶：主機、埠、使用者、密碼、要進哪個 database。  
+    `pg_hba.conf` 決定「要不要密碼」（你現在是 `scram-sha-256`）。
 3. **SQL 在「已連上的那個庫」執行**
-  `-d fastapi_dev` 或 `\c fastapi_dev` 之後，`SELECT * FROM notes` 才找得到表。連錯庫會覺得「表不見了」。
+
+   `-d fastapi_dev` 或 `\c fastapi_dev` 之後，`SELECT * FROM notes` 才找得到表。連錯庫會覺得「表不見了」。
 4. **FastAPI 也是客戶端**
-  和 `psql` 一樣走網路連 5433；差在程式用 `psycopg`，連線字串在 `.env`。
+
+   和 `psql` 一樣走網路連 5433；差在程式用 `psycopg`，連線字串在 `.env`。
 
 ---
 
-
-
 ## 區別對照
-
 
 |         | `pg_ctl`          | `psql`       | pgAdmin |
 | ------- | ----------------- | ------------ | ------- |
@@ -458,25 +425,18 @@ API 用 `.env` 的 `DATABASE_URL` 連同一台 5433。
 | 要 venv  | 否                 | 否            | 否       |
 | 課程文件多寫誰 | start／stop／status | 建表、INSERT、查詢 | 較少，當輔助  |
 
-
-
 |       | `psql`       | FastAPI `/api/notes`    |
 | ----- | ------------ | ----------------------- |
 | 誰連 DB | 你手動          | 程式自動                    |
 | 帳密從哪來 | 指令列 `-U`     | `.env` 的 `DATABASE_URL` |
 | 用途    | 管理、除錯、練習 SQL | 給網頁／Swagger 用           |
 
-
-
 |                  | 埠 5433（ZIP） | 埠 5432（官方） |
 | ---------------- | ----------- | ---------- |
 | 你的課程 `.env`      | ✓ 用這個       | 另一套，別混     |
 | pgAdmin 要選對 Port | `5433`      | `5432`     |
 
-
 ---
-
-
 
 ## 最短口訣
 
@@ -490,8 +450,6 @@ pg_ctl start
 記住：**先開門（pg_ctl），再進門（psql／pgAdmin）；進錯門（錯埠／錯庫／錯帳號）就什麼都找不到。**
 
 ## W03：Run FastAPI as Web App and API
-
-
 
 ### 學習目標
 
@@ -514,15 +472,11 @@ app\main.py
   > 另開無痕測試就好了，why? 以後如何注意此問題
 - F12 > Network > Disable Cache
 
-
-
 ### 驗收標準
 
 - [x] local IP可存取
 - [x] 上課與TA設定 [https://demo.wke.csie.ncnu.edu.tw/](https://demo.wke.csie.ncnu.edu.tw/) 可存取
 - [x] 盡量測試，列出問題討論
-
-
 
 ### 本週筆記（IIS／路由／Swagger／尾斜線／快取見 `ai.md` W03）
 
@@ -536,18 +490,13 @@ app\main.py
 
 ---
 
-
-
 ## W04：CRUD API 完整實作
-
-
 
 ### RESTful API
 
 RESTful API 是一種以「資源（resource）」為中心設計 HTTP API 的方式。每一種資源都有固定的 URL，例如 `/notes` 代表筆記集合，`/notes/{id}` 代表某一筆筆記；用不同的 HTTP method 表達對資源的操作，而不是為每個動作建立不同的動詞型 URL。
 
 CRUD 分別代表 **Create（新增）**、**Read（查詢）**、**Update（更新）**、**Delete（刪除）**。以下以 `notes` 資源為例：
-
 
 | CRUD     | HTTP method | 範例路徑          | 使用時機                | 請求／回應範例                                                                     |
 | -------- | ----------- | ------------- | ------------------- | --------------------------------------------------------------------------- |
@@ -556,7 +505,6 @@ CRUD 分別代表 **Create（新增）**、**Read（查詢）**、**Update（更
 | Read（單筆） | `GET`       | `/notes/{id}` | 取得指定 `id` 的資源       | 回應：`200 OK` 與單筆 note；不存在時回傳 `404 Not Found`                                 |
 | Update   | `PUT`       | `/notes/{id}` | 以完整資料取代指定資源         | 請求：`{"title": "更新標題", "content": "更新內容"}` 回應：`200 OK` 與更新後的 note            |
 | Delete   | `DELETE`    | `/notes/{id}` | 刪除指定資源              | 回應：`204 No Content`；不存在時回傳 `404 Not Found`                                  |
-
 
 設計 API 時，路徑通常使用名詞而不是動詞，例如使用 `POST /notes`，而不是 `/createNote`。同一個 HTTP method 與 URL 應具有一致且可預期的語意，讓前端、其他服務與 API 文件都容易理解與使用。
 
@@ -575,11 +523,7 @@ CRUD 分別代表 **Create（新增）**、**Read（查詢）**、**Update（更
 - 仔細觀察修改的程式碼，另開瀏覽器詢問AI以求理解
 - 撰寫學習心得
 
-
-
 ### 人工操作步驟
-
-
 
 #### 分層設計理念：routers → schemas → repositories → core
 
@@ -603,7 +547,6 @@ HTTP request
 
 相關檔案的使用方式如下：
 
-
 | 元件                     | 目前專案檔案                      | 主要用途                                   |
 | ---------------------- | --------------------------- | -------------------------------------- |
 | Router                 | `app/routers/notes.py`      | 定義 `/api/notes` 等端點，處理 HTTP 請求與回應      |
@@ -613,7 +556,6 @@ HTTP request
 | Core                   | `app/core/static_files.py`  | 集中處理前端靜態檔案的提供方式                        |
 | Application entrypoint | `app/main.py`               | 建立 FastAPI app、註冊 Router 與設定整體服務       |
 
-
 這種分層方式的重點不是檔案越多越好，而是讓變更容易定位：API 路徑改動主要看 Router，資料格式改動看 Schema，SQL 改動看 Repository，資料庫連線設定則集中在 Core。
 
 #### ORM 技術概念
@@ -621,7 +563,6 @@ HTTP request
 ORM（Object-Relational Mapping，物件關聯式對映）是把 Python 物件與關聯式資料庫的資料表對應起來的技術。開發者可以操作 `Note` 這類 Python model，ORM 再將操作轉換成 PostgreSQL 能理解的 SQL。
 
 簡單對照如下：
-
 
 | ORM 概念           | Python / SQLAlchemy 範例       | 資料庫概念                  |
 | ---------------- | ---------------------------- | ---------------------- |
@@ -631,7 +572,6 @@ ORM（Object-Relational Mapping，物件關聯式對映）是把 Python 物件�
 | Query            | `db.query(Note).filter(...)` | `SELECT ... WHERE ...` |
 | `db.add()`       | 將物件加入 Session                | 準備新增一筆資料               |
 | `db.commit()`    | 提交 Session 的變更               | 真正寫入資料庫                |
-
 
 例如，以下 ORM 查詢：
 
@@ -768,22 +708,16 @@ from app.api import notes
 app.include_router(notes.router)
 ```
 
-
-
 ### 本週練習
 
 1. 為 `User` 或個人專案會用到的資料表，也做一組完整 CRUD
 2. 思考並實作：`DELETE` 時如果 note 不存在，回傳的狀態碼與錯誤訊息是否符合 REST 慣例
 3. 用 `/docs` 的 Swagger UI 手動測試所有端點
 
-
-
 ### 驗收標準
 
 - [x] 五個 CRUD 端點全部正常運作
 - [x] 錯誤情境（找不到資源）回傳正確的 HTTP 狀態碼
-
-
 
 ### 學習心得
 
@@ -795,11 +729,7 @@ app.include_router(notes.router)
 
 ---
 
-
-
 ## W05：關聯式設計：view {#DbView}
-
-
 
 ### 學習目標
 
@@ -872,8 +802,6 @@ notes = db.query(Note).options(joinedload(Note.owner)).all()
 - AI coding改MSSQL為PSQL寫法
 - 建立function用於跨資料表於單一Transaction (Tx) 內完成資料新增
 - 善用 `view` 方便對應API需求
-
-
 
 ### mssql to psql改寫
 
@@ -965,8 +893,6 @@ CREATE TABLE IF NOT EXISTS co (
 
 ```
 
-
-
 ### academic.sql: add function
 
 在目錄下新增子目錄：
@@ -1027,8 +953,6 @@ END;
 $$;
 ```
 
-
-
 ### Test and Add data
 
 ```sql
@@ -1061,8 +985,6 @@ SELECT insertClass(9, '個人設定', '登入紀錄');
 SELECT * from class;    -- cid = 5 ~ 9
 ```
 
-
-
 ### RESE API for sidebar
 
 > I've created view [vd_subclass] with pgsql. Add /api/subclass/pcid/{id} to GET data from the view where pcid = {id}
@@ -1082,15 +1004,11 @@ GRANT SELECT ON vd_subclass TO dev_user; -- API最小授權原則
 
 - **API最小授權原則**
 
-
-
 ### 本週練習 (對應自己Project需求開始實作)
 
 1. 完成Sidebar對應TravelTest DB的vd_subclass API需求
 2. vd_objectlist：click 鄉鎮市區，取得景點列表
 3. vd_object：取得景點詳細資訊
-
-
 
 ### 驗收標準
 
@@ -1099,11 +1017,7 @@ GRANT SELECT ON vd_subclass TO dev_user; -- API最小授權原則
 
 ---
 
-
-
 ## W06：身份驗證（JWT / OAuth2） {#OAuth}
-
-
 
 ### 學習目標
 
@@ -1123,8 +1037,6 @@ GRANT SELECT ON vd_subclass TO dev_user; -- API最小授權原則
 
 ---
 
-
-
 ### Authentication vs Authorization
 
 Authentication API
@@ -1143,8 +1055,6 @@ Authorization API
 
 - member 可以看自己的資料 (e.g. google calendar)。
 - 此member權限還是local控管，僅作用於local services，就此與Google無關了。
-
-
 
 ### 先從 OIDC 登入，再理解 OAuth 2.0 授權
 
@@ -1205,8 +1115,6 @@ OAuth 2.0
 所以這裡只是為了教學理解，先從 OIDC 的登入情境開始。
 
 ---
-
-
 
 ## Case 1：使用 Google 帳號登入 FastAPI
 
@@ -1291,8 +1199,6 @@ Authentication
 
 ---
 
-
-
 ### Google Cloud Console
 
 - GMail > 認證信用卡才能開發
@@ -1300,8 +1206,6 @@ Authentication
 - Google Auth Platform > 用戶端 > Input data
 - Add URI: [https://demo.wke.csie.ncnu.edu.tw](https://demo.wke.csie.ncnu.edu.tw)
 - Add Redirect URI: [https://demo.wke.csie.ncnu.edu.tw/s115999999/api/auth/google/callback](https://demo.wke.csie.ncnu.edu.tw/s115999999/api/auth/google/callback)
-
-
 
 ### Web UI
 
@@ -1339,8 +1243,6 @@ async function logout() {
 }
 ```
 
-
-
 ### API and DB
 
 ```prompt
@@ -1356,8 +1258,6 @@ GET api/auth/me
 整理此對話的重要修改檔案與對應codes於oauth.md，並說明其技術觀念與細節。
 debug過程也隨後詳實記錄討論
 ```
-
-
 
 ### README.md / Google Login
 
@@ -1378,20 +1278,16 @@ For local HTTP development, set `AUTH_COOKIE_SECURE=false`; use `true` behind
 HTTPS in production. Set `AUTH_SUCCESS_REDIRECT_URL` to the frontend URL after
 login (including `/s115999999/` when deployed under that path).
 
-
 | Method | Path                        | Behavior                                                             |
 | ------ | --------------------------- | -------------------------------------------------------------------- |
 | `GET`  | `/api/auth/google/login`    | Redirect to Google sign-in                                           |
 | `GET`  | `/api/auth/google/callback` | OAuth callback; persists the member and sets an HttpOnly JWT cookie  |
 | `GET`  | `/api/auth/me`              | Return `name`, `email`, and `picture`; returns `401` when signed out |
 
-
 - The callback is handled server-side. 
 - The JWT is sent as a same-origin cookie by the browser; API clients may alternatively send it as `Authorization: Bearer`.
 - Notes and **subclass** endpoints require a valid JWT whose member still exists in
 the database.
-
-
 
 ### Google OAuth / JWT 登入紀錄
 
@@ -1406,10 +1302,7 @@ the database.
 - Notes 與 subclass 路由要求已驗證 JWT，health/version 等公開路由不受影響。
 - DB 連線及 `member` 表曾確認存在，但當時 API 使用的 `dev_user` 對 table 和 identity sequence 沒有權限。最新 SQL 已加入 GRANT；需以具備授權權限的 DB role 執行後才會生效。
 
-
-
 ### 程式碼分工
-
 
 | 檔案                                                       | 責任與重要程式碼                                                                                                                                                                                                                        |
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1423,9 +1316,6 @@ the database.
 | [psql/createtables.sql](psql/createtables.sql)           | 定義 `member` 表及 `dev_user` 的 table/identity sequence 權限。腳本也會刪除並重建 notes，請先修復檔尾未完成 SQL，並避免在有 notes 資料的正式 DB 執行整份腳本。                                                                                                               |
 | [requirements.txt](requirements.txt)                     | 登入依賴包含 Authlib、PyJWT、httpx、itsdangerous；`itsdangerous` 是 Starlette SessionMiddleware 簽署 session 所需。                                                                                                                             |
 | [.env.example](.env.example)                             | 設定名稱範本。正式 secret 只放在未提交的 `.env` 或部署平台 secret store，不要把真實憑證寫進此範例或文件。                                                                                                                                                             |
-
-
-
 
 ## 登入流程
 
@@ -1443,8 +1333,6 @@ Browser
 	-> JWT 驗證後，以 member id 查 DB，再回傳 name/email/picture
 ```
 
-
-
 ### Google OAuth / OIDC
 
 前端只導向 login endpoint，不直接處理 Google client secret。Authlib 使用 Google 的 OpenID Connect discovery 文件取得授權與 token endpoint。`state` 用來關聯發起與返回的 OAuth 流程並降低 CSRF 風險；FastAPI 的 `SessionMiddleware` 透過 `SESSION_SECRET_KEY` 簽署 session cookie。callback 必須由 login 流程導入，直接在網址列打開 callback 沒有有效 state/code，不能當作登入測試。
@@ -1455,14 +1343,12 @@ Browser
 
 JWT claims 包含：
 
-
 | Claim | 用途                                               |
 | ----- | ------------------------------------------------ |
 | `sub` | 本系統 `member.id`，不是 email 或 Google subject。       |
 | `iss` | 固定 issuer `wke-api`，防止接受其他 issuer 的 token。       |
 | `iat` | 簽發時間。                                            |
 | `exp` | 到期時間，預設由 `ACCESS_TOKEN_EXPIRE_SECONDS=28800` 控制。 |
-
 
 演算法固定為 HS256，不接受 token 自行指定其他演算法。瀏覽器使用 `HttpOnly` cookie，JavaScript 無法直接讀取；同時可讓 API client 以 `Authorization: Bearer <JWT>` 傳送。每個受保護 request 除了驗簽與期限，也會以 `sub` 查詢 DB，因此刪除/停用帳號後，舊 token 不會只靠簽章繼續被接受。
 
@@ -1472,7 +1358,6 @@ JWT claims 包含：
 
 `member` 的重要欄位：
 
-
 | 欄位                         | 說明                                        |
 | -------------------------- | ----------------------------------------- |
 | `id`                       | 本系統 identity primary key，JWT 的 `sub`。     |
@@ -1481,7 +1366,6 @@ JWT claims 包含：
 | `name`, `picture`          | 前端 profile 欄位，可為 NULL。                    |
 | `email_verified`           | 只有 Google 回報已驗證時才可登入。                     |
 | `created_at`, `updated_at` | 建立與 profile 更新時間。                         |
-
 
 Repository 使用 `INSERT ... ON CONFLICT (google_sub) DO UPDATE`，所以首次登入新增會員，後續登入更新 Google profile，不會因同一帳號重複建立資料。資料庫 role 至少需要 member 的 SELECT/INSERT/UPDATE，以及 identity sequence 的 USAGE/SELECT。最新 SQL 內的授權概念如下：
 
@@ -1506,7 +1390,6 @@ scheme、host、deployment prefix、path 及結尾斜線都是比對的一部分
 
 認證相關環境變數：
 
-
 | 變數                            | 用途                                             |
 | ----------------------------- | ---------------------------------------------- |
 | `GOOGLE_CLIENT_ID`            | Google OAuth Web client ID。                    |
@@ -1517,7 +1400,6 @@ scheme、host、deployment prefix、path 及結尾斜線都是比對的一部分
 | `AUTH_COOKIE_SECURE`          | HTTPS 部署設為 `true`；僅本機 HTTP 開發才設 `false`。       |
 | `ACCESS_TOKEN_EXPIRE_SECONDS` | JWT 有效秒數。                                      |
 | `AUTH_SUCCESS_REDIRECT_URL`   | callback 登入完成後的前端 URL，需含 `/s115999999/`。       |
-
 
 ```env.example
 GOOGLE_CLIENT_ID=your-google-client-id
@@ -1536,11 +1418,7 @@ AUTH_SUCCESS_REDIRECT_URL=http://localhost:7777/
 Add /api/auth/logout so that user can logout safely.
 ```
 
-
-
 ## 本次 Debug 時序
-
-
 
 ### 1. 找出前端契約
 
@@ -1579,8 +1457,6 @@ callback URL 直接在瀏覽器開啟時沒有 Google 返回的有效 state/code
 - 曾出現 Starlette 對 `httpx` TestClient 的 deprecation warning；測試仍成功，這不是 callback 500 的原因。
 - 真正的 Google-to-Google code exchange 與成功後 member upsert 尚未在本機端到端重跑；需先套用資料庫 GRANT，並在部署環境從 login endpoint 完整測試。
 
-
-
 ## 安全與維運提醒
 
 - 本次對話曾貼出 Google client secret；應立即在 Google Cloud Console 輪替該 secret，更新部署環境後再撤銷舊值。此文件不保存該值。
@@ -1588,8 +1464,6 @@ callback URL 直接在瀏覽器開啟時沒有 Google 返回的有效 state/code
 - 若 `JWT_SECRET_KEY` 或 `SESSION_SECRET_KEY` 仍是範例 placeholder，請先換成兩個互不相同的高熵隨機值。更換 JWT key 會使既有 JWT 全數失效；更換 session key 會使進行中的 OAuth state session 失效，需要重新登入。
 - 不要把 `.env`、OAuth secrets、JWT、cookie 值或帶 authorization code 的完整 callback URL commit 到 Git、issue 或文件。
 - 執行 `psql/createtables.sql` 前先修復目前檔尾未完成的 `SELECT *`。此腳本前段會 `DROP TABLE IF EXISTS notes`，正式 DB 請採非破壞性的 migration 或只執行需要的 member/GRANT SQL。
-
-
 
 ### 足弓小幫手：OAuth 2.0、OpenID Connect、JWT 各自做什麼
 
@@ -1605,13 +1479,11 @@ Google 負責證明「這個人是誰」，自己的後端負責發一張通行�
 
 目前放的是 **HttpOnly cookie**，名稱 `access_token`。`httponly=True`，網頁上的 JavaScript 讀不到；學校站 `secure` 為 true，只走 HTTPS；`samesite=lax`，別的網站用表單或腳本打這個 API 時，瀏覽器通常不會帶上這張 cookie。`max_age` 預設 8 小時（`ACCESS_TOKEN_EXPIRE_SECONDS=28800`）。
 
-
 | 存放位置             | 網頁上的 JavaScript 能不能讀到 | 關掉分頁後還在不在           | 主要風險                                         |
 | ---------------- | --------------------- | ------------------- | -------------------------------------------- |
 | `localStorage`   | 能                     | 還在，直到被清掉            | 網站若被植入惡意腳本（XSS），腳本可以直接把 JWT 複製走，之後在別處重放      |
 | `sessionStorage` | 能                     | 關掉該分頁就沒了            | 同樣可被 XSS 讀走，竊取窗口限在這個分頁還開著的時候                 |
 | HttpOnly cookie  | 不能                    | 依 `max_age`，預設 8 小時 | 腳本複製不走字串；若網站自己被 XSS，腳本仍可請瀏覽器帶著 cookie 去打 API |
-
 
 HttpOnly 擋的是「把通行證原文偷走」。它擋不住「惡意腳本就在這個網站裡、請瀏覽器代送 cookie」。
 
@@ -1619,14 +1491,12 @@ HttpOnly 擋的是「把通行證原文偷走」。它擋不住「惡意腳本�
 
 四種最後都是 **401**。前端 `auth.js` 收到失敗就回到「登入」。差在後端哪一步擋下來。
 
-
 | 情況                                          | 後端怎麼判斷                                          | 回應                      |
 | ------------------------------------------- | ----------------------------------------------- | ----------------------- |
 | JWT 被改過                                     | 簽名對不上 `JWT_SECRET_KEY`，或 `iss` 不是 `foot-helper` | 401，`Invalid token`     |
 | JWT 過期                                      | `exp` 已過（預設簽發後 8 小時）                            | 401，`Invalid token`     |
 | 帳號從 `member` 刪了，或 `email_verified` 不再是 true | 簽名仍有效，但 `get_verified_member` 查不到               | 401，`User not found`    |
 | cookie 被清掉                                  | 請求裡沒有 `access_token`                            | 401，`Not authenticated` |
-
 
 前兩種在驗簽時就結束，不會去查資料庫。帳號被刪是簽章通過之後才查庫。cookie 被清掉則連字串都沒有。
 
@@ -1657,8 +1527,6 @@ sequenceDiagram
     你的後端-->>瀏覽器: 200，name、email、picture
 ```
 
-
-
 對到檔案，順序是：
 
 1. 每個頁面載入 `js/auth.js`，先打 `GET api/auth/me`。沒有 cookie 就 401，右上角維持「登入」，連結指向 `api/auth/google/login`。
@@ -1671,14 +1539,11 @@ sequenceDiagram
 
 ---
 
-
-
 ### 本週筆記：登入綁 API＋側欄接 `vd_subclass`
 
 W05 的目錄 view 與 W06 的 JWT 在專案裡接在一起。分層說明見 `[architecture.md](architecture.md)`。
 
 **後端（本 repo）**
-
 
 | 層            | 檔案                                       | 做什麼                                                   |
 | ------------ | ---------------------------------------- | ----------------------------------------------------- |
@@ -1688,16 +1553,13 @@ W05 的目錄 view 與 W06 的 JWT 在專案裡接在一起。分層說明見 `[
 | 登入／me／logout | `routers/auth.py`                        | Google OIDC → upsert → 設／清 `access_token`             |
 | 無副檔名靜態頁      | `main.py` 的 `HtmlCssOnlyStaticFiles`     | `/scan` → `webui-lab/scan.html`                       |
 
-
 **前端（**`webui-lab`**，筆記在** `docs/web.md` **W06）**
-
 
 | 檔案           | 做什麼                                               |
 | ------------ | ------------------------------------------------- |
 | `js/auth.js` | `GET api/auth/me`；登出 `POST api/auth/logout`       |
 | `js/nav.js`  | `GET api/subclass/pcid/1`；401 不畫掃描／運動／菜單，並擋直接開那些頁 |
 | 各頁底部導覽       | 總覽、教學寫死；中間 `#nav-subclass` 由 API 填                |
-
 
 **資料（本機** `fastapi_dev`**）**
 
@@ -1729,11 +1591,15 @@ ORDER BY cid;
 ---
 
 ## W07 :EER Model and AI Gen Data {#EER}
+
 EER設計與AI產生測資
 
 ### AI Chat問清楚設計
+
 開始前先準備好大量測試資料，AI coding可以幫大忙：
+
 > # Postgresql
+>
 > 根據EER設計，大部分entity tables可以繼承object, e.g. member, course, section。根據大學現況，faculty, staff, student can inherit from member. 請修改academic.sql依此設計簡易教務系統DB，給我academic_EER.sql
 
 ```EER of Object
@@ -1781,8 +1647,10 @@ psql -U postgres -d postgres -v DBName=fastapi_dev -f academic_EER.sql
 - 思考慣用JOIN寫法 vs. 老師上課教的寫法。
 
 ### VSCode + Codex
+
 為了解省Github Copilot free tokens，大量測資以codex產生：
-- Extension > search Codex > 安裝好一陣子 (C:\Users\xxx\.vscode\extensions\openai.chatgpt-26.51007.21434-win32-x64, 1.7GB)
+
+- Extension > search Codex > 安裝好一陣子 (C:\Users\xxxvscode\extensions\openai.chatgpt-26.51007.21434-win32-x64, 1.7GB)
 - 完成：Chat旁邊Tab多了 `Codex`，在此聊天。 /status /plan
 - 要求Browser Session of ChatGPT (先瀏覽器登入)
 
@@ -1791,10 +1659,12 @@ psql -U postgres -d postgres -v DBName=fastapi_dev -f academic_EER.sql
 > /plan check and verify academic_EER.sql and summarize docs into ./psql/readme.md
 
 Plan:
+
 1. Review psql/academic_EER.sql against the other SQL scripts and application queries.
 2. Verify it in an isolated PostgreSQL database: initial execution, repeat execution, seed hierarchy, foreign keys, overlapping member roles, classification triggers, and views.
 3. Record defects and distinguish enforced constraints from application responsibilities.
 4. Create ./psql/readme.md summarizing script purposes, setup commands, EER relationships, verification results, and API integration requirements.
+
 ...
 PostgreSQL 18 tools are available locally. No files have been changed.
 
@@ -1802,23 +1672,30 @@ PostgreSQL 18 tools are available locally. No files have been changed.
 
 Done. Preserved your revisions, including sf, ss, sta, and md.
 ...
+
 - 自動產生 `verify_academic_EER.sql` 有興趣自己學習
 
 > create vdata.sql to generate virtual data (unicode traditional chinese) for simulating ncnu.edu.tw.
+>
 > 1. 5 departments, must contain CSIE
 > 2. 111-1 to 115-1 semester (2 semesters per year start from Feb 1 and Sep 1 respectively)
 > 3. Each department has 90 ~ 150 courses with 20 ~ 30 course sections for each semester
 > 4. Each department has 30 students for each admission_year, student_no is s115ddnnnn, dd is department no and nnnn is serial no.
+>
 > . Each department has 10 faculties and 2 staffs.
 > 6. Each faculty offer (sf relationship) 2 ~ 5 course sections for each semester. Naming e.g. 周杰倫、蔡依林 for example. Don't use real name from ncnu. Students use the same naming policy.
 > 7. Each student enrolls (ss relationship) 4 ~ 9 sections for each semester.
-8. You can add other virtual data that I did not consider.
+>
+> 8. You can add other virtual data that I did not consider.
 
 Verified fresh and repeat runs on PostgreSQL 18: 5 departments, 600 courses, 1,133 sections, 750 students, 50 faculty, and 10 staff. Teaching and enrollment ranges pass.
+
 ```powershell
 psql -X -U postgres -d academic_eer_demo -f .\psql\academic\vdata.sql
 ```
+
 因為codex沒有先前copilot聊天記憶，db應修改：
+
 ```powershell
 psql -X -U postgres -d fastapi_dev -f .\psql\academic\vdata.sql
 ```
@@ -1827,6 +1704,7 @@ psql -X -U postgres -d fastapi_dev -f .\psql\academic\vdata.sql
 
 psql is interpreting your UTF-8 SQL file as BIG5, causing the Chinese text conversion to fail.
 I verified the file is valid UTF-8 and added this immediately after \connect in [academic_EER.sql (line 20)](/C:/code/psql/api/psql/academic_EER.sql:20):
+
 ```sql
 \encoding UTF8
 ```
@@ -1852,7 +1730,7 @@ WHERE p.cid = i.pcid AND c.cid = i.ccid;
 
 逐步檢視資料，發現問題：所有學號都是s115ddnnnn
 
-> update student_no by rule: s<adminion_year>ddnnnn. E.g. if adminion_year = 111 then set 's115010121' to 's111010121'。SQL寫於vdata.sql最後
+> update student_no by rule: sddnnnn. E.g. if adminion_year = 111 then set 's115010121' to 's111010121'。SQL寫於vdata.sql最後
 
 ```sql
 -- 依入學年度更新學號，保留 ddnnnn；可在 VS Code 單獨選取執行。
@@ -1867,7 +1745,8 @@ WHERE st.admission_year IS NOT NULL
 --      's' || st.admission_year::text || right(st.student_no, 6);
 ```
 
->add academic_views.sql: create views from schema.academic_eer and can be accessed by schema.public with dev_user account.
+> add academic_views.sql: create views from schema.academic_eer and can be accessed by schema.public with dev_user account.
+>
 > 1. eer_subclass: according to vd_subclass and extending columns(pcid, pname, cid, name, des, namepath, idpath, des)
 
 ```sql
@@ -1895,7 +1774,9 @@ GRANT SELECT ON TABLE public.eer_subclass TO dev_user;
 ```
 
 ### Github Copilot
+
 建立 `public.eer_subclass` 從 `academic_eer` schema取得資料：API需修改，也會連帶稍微改到Web。
+
 > 登入OAuth後，由db取得member.id，作為 subclass/pcid/{id} 參數
 
 目前 OAuth callback 已把資料寫入 member，但登入後的 /auth/me 沒有回傳 id；前端載入 subclass 時則把 pcid 寫死為 4。我會讓已驗證的會員資料提供資料庫 id，並確認首頁的載入流程可用它呼叫 API。
@@ -1903,18 +1784,22 @@ GRANT SELECT ON TABLE public.eer_subclass TO dev_user;
 我會調整 /auth/me 回傳資料包含資料庫 member.id，再讓首頁先取登入者資料，以該 id 載入 subclass/pcid/{id}；未登入時仍顯示既有登入提示，主控台卡片照常載入。
 
 已完成 OAuth 後以資料庫會員 ID 載入 subclass：
+
 - auth.py：/auth/me 現在會回傳資料庫的 member.id。
 - app.js：首頁先取得登入資料，再用其中的 ID 呼叫 /subclass/pcid/{id}；未登入時維持原有提示，主控台卡片仍會載入。
 - 同步更新 README.md 與 oauth.md 的 API 說明。
 
 #### Web
+
 前端程式中，member.id 不是從 OAuth token 直接取出，而是由後端的登入資料 API 回傳。實際使用的欄位名稱是 profile.id。流程如下：
+
 - index.html 的登入連結會導向 api/auth/google/login，開始 Google OAuth。
 - Google 驗證完成後，後端應驗證 Google 身分，並建立自己的登入 session。通常後端會用 Google 身分找到或建立系統內的會員，取得該會員的 member.id。
 - 前端呼叫 GET api/auth/me，並透過同源 session cookie 帶上登入狀態。回應會被解析成 profile：loadAccountProfile。
 - loadPageData 讀取 profile.id，檢查它是正整數後，呼叫 api/subclass/pcid/{profile.id}。
 
 因此，後端的 auth/me 回應需要包含內部會員 ID (自建立之DB)，例如：
+
 ```json
 {
   "id": 1,
@@ -1963,6 +1848,7 @@ PostgreSQL Server
 ```
 
 **重點：**
+
 - Database是資料庫的主要隔離單位。
 - Schema是同一Database內的邏輯分組與命名空間。
 - 不同Schema可以存在同名Table，例如`public.member`與`academic_eer.member`。
@@ -2164,7 +2050,8 @@ TO academic_reader;
 
 ### Reuse `eer_subclass`
 
-- 原設計：無法得知目錄是否內含物件可以click → eer_co to get list objects 
+- 原設計：無法得知目錄是否內含物件可以click → eer_co to get list objects
+
 ```sql
 SELECT p.cid AS pcid,
        p.name AS pname,
@@ -2180,6 +2067,7 @@ WHERE p.cid=i.pcid AND i.ccid=c.cid;
 ```
 
 - 加入count(*) > 0代表co存在 → click to show objects
+
 ```sql
 drop view public.eer_subclass; -- view欄位變化須要刪除重寫
 CREATE OR REPLACE VIEW public.eer_subclass AS
@@ -2194,10 +2082,13 @@ GRANT SELECT ON TABLE public.eer_subclass TO dev_user;
 ```
 
 - 預設首頁資料
+
 ```sql
 select * from eer_subclass where pcid = 0 order by n;
 ```
+
 - 個人功能目錄
+
 ```sql
 select * from eer_subclass where pcid = 0 order by cid;
 ```
@@ -2205,6 +2096,7 @@ select * from eer_subclass where pcid = 0 order by cid;
 #### eer_co
 
 已知cid取得目錄物件列表。**注意：** schema預設：academic_eer → public
+
 ```sql
 CREATE OR REPLACE VIEW public.eer_co AS
 SELECT c.cid, c.name, o.oid, o.title, o.entity, o.entity_data
@@ -2216,9 +2108,8 @@ GRANT SELECT ON TABLE public.eer_co TO dev_user;
 select * from eer_co where cid = 31;
 ```
 
-
-
 #### github copilot
+
 > 新增 /api/root 對應 api/subclass/pcid/0。但是盡量reuse現有codes
 
 > /api/root 視為public，不須登入
@@ -2226,7 +2117,9 @@ select * from eer_co where cid = 31;
 > add /api/root/co/{cid} to get select * from public.eer_co where cid = {cid}
 
 > #sym:get_subclasses_by_pcid 檢查並調整為最佳寫法
+
 - 僅排序方式不同，加入 `order_by` 參數
+
 ```python
 def get_subclasses_by_pcid(
     connection: psycopg.Connection,
@@ -2242,7 +2135,9 @@ def get_subclasses_by_pcid(
         cursor.execute(query, (pcid,))
         return cursor.fetchall()
 ```
+
 - public API
+
 ```python
 @api_router.get("/root", tags=["subclass"])
 def read_root_subclasses(
@@ -2252,7 +2147,9 @@ def read_root_subclasses(
 
     return get_subclasses_by_pcid(connection, 0, "n")
 ```
+
 - member API： `dependencies=[Depends(get_current_member)]`
+
 ```python
 router = APIRouter(
     prefix="/subclass",
@@ -2270,8 +2167,6 @@ def read_subclasses_by_pcid(
     return get_subclasses_by_pcid(connection, id, "cid")
 ```
 
-
-
 ---
 
 ## W9：進階查詢：分頁、篩選、搜尋 {#paging}
@@ -2279,6 +2174,7 @@ def read_subclasses_by_pcid(
 ### 1. 學習目標
 
 實作實務系統必備的資料查詢功能：
+
 - Pagination：分頁，避免一次載入大量資料。
 - Filtering：依照條件動態篩選資料。
 - Searching：使用關鍵字搜尋資料。
@@ -2289,7 +2185,9 @@ def read_subclasses_by_pcid(
 **核心問題：查詢邏輯應該放在 FastAPI，還是 PostgreSQL？**
 
 ### 2. 系統架構
+
 假設建立一個課程查詢系統，資料庫包含：
+
 ```sql
 CREATE TABLE courses (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -2302,6 +2200,7 @@ CREATE TABLE courses (
 ```
 
 API 提供：
+
 ```http
 GET /courses?page=1&size=10
 GET /courses?department=CS
@@ -2310,6 +2209,7 @@ GET /courses?department=CS&keyword=Web&page=2&size=10
 ```
 
 回傳 JSON：
+
 ```json
 {
   "items": [
@@ -2331,22 +2231,26 @@ GET /courses?department=CS&keyword=Web&page=2&size=10
 #### 基本 SQL
 
 **分頁（Pagination）**
+
 ```sql
 SELECT *
 FROM courses
 ORDER BY id
 LIMIT 10 OFFSET 20;
 ```
+
 - LIMIT：最多回傳 10 筆。
 - OFFSET：跳過前 20 筆。
 - 對應第 3 頁，每頁 10 筆。
 
 公式：
+
 ```python
 offset = (page - 1) * size
 ```
 
 **篩選（Filtering）**
+
 ```sql
 SELECT *
 FROM courses
@@ -2355,11 +2259,13 @@ WHERE department = 'CS'
 ```
 
 **搜尋（Searching）**
+
 ```sql
 SELECT *
 FROM courses
 WHERE name ILIKE '%Python%';
 ```
+
 - LIKE：依資料庫的比較規則進行字串比對。
 - ILIKE：PostgreSQL 不區分英文大小寫的比對。
 - `%`：萬用字元，可代表任意長度的字串。
@@ -2387,7 +2293,9 @@ PostgreSQL courses table
 ```
 
 #### 3.2 FastAPI 範例
+
 使用 `psycopg` 3，假設已建立資料庫連線設定。
+
 ```python
 from fastapi import FastAPI, Query
 from psycopg.rows import dict_row
@@ -2450,13 +2358,16 @@ def get_courses(
 ```
 
 #### 3.3 特點
+
 優點：
+
 - API 邏輯集中於 Python，容易理解與除錯。
 - 可根據不同條件動態建立 WHERE。
 - 易於整合 Pydantic、JWT、Authentication。
 - 適合 API 專屬的查詢需求。
 
 缺點：
+
 - 多支 API 可能重複撰寫 JOIN、WHERE。
 - 複雜 SQL 會讓 Python 程式碼難以維護。
 - 查詢邏輯與 API 邏輯可能高度耦合。
@@ -2465,9 +2376,11 @@ def get_courses(
 ### 4. 方法 B：PostgreSQL VIEW + FastAPI
 
 #### 4.1 VIEW 是什麼？
+
 VIEW（檢視表）是一個**儲存在資料庫中的查詢定義**。
 
 一般 VIEW 不會另外儲存查詢結果，而是在查詢時由 PostgreSQL 執行及最佳化。例如：
+
 ```sql
 CREATE VIEW v_active_courses AS
 SELECT
@@ -2481,6 +2394,7 @@ WHERE is_active = TRUE;
 ```
 
 使用方式：
+
 ```sql
 SELECT *
 FROM v_active_courses
@@ -2515,16 +2429,19 @@ PostgreSQL TABLE
 #### 4.3 FastAPI 查詢 VIEW
 
 沿用前面範例的 FastAPI 程式，只需要將：
+
 ```python
 "FROM courses"
 ```
 
 修改為：
+
 ```python
 "FROM v_active_courses"
 ```
 
 便能使用 VIEW 提供的資料。例如：
+
 ```sql
 SELECT *
 FROM v_active_courses
@@ -2543,6 +2460,7 @@ VIEW 負責提供一致的資料集合；FastAPI 仍負責接收參數、執行�
 VIEW 真正有價值的地方，是將多個資料表的複雜查詢封裝起來。
 
 假設另有系所資料表：
+
 ```sql
 CREATE TABLE departments (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -2552,6 +2470,7 @@ CREATE TABLE departments (
 ```
 
 建立跨資料表 VIEW：
+
 ```sql
 CREATE VIEW v_course_details AS
 SELECT
@@ -2567,6 +2486,7 @@ WHERE c.is_active = TRUE;
 ```
 
 FastAPI 不需要知道 JOIN 細節：
+
 ```sql
 SELECT *
 FROM v_course_details
@@ -2576,6 +2496,7 @@ LIMIT 10 OFFSET 0;
 ```
 
 優點：
+
 1. 多支 API 可共用同一個 VIEW。
 2. 避免重複撰寫複雜 JOIN。
 3. 資料表結構與 API 查詢介面適度解耦。
@@ -2603,11 +2524,13 @@ LIMIT 10 OFFSET 0;
 **一般 VIEW 不等於快取，也不保證查詢更快。**
 
 PostgreSQL 通常會將 VIEW 展開並進行查詢最佳化。因此：
+
 ```sql
 SELECT * FROM v_active_courses;
 ```
 
 與等價的原始 SQL，通常具有接近的執行計畫。真正影響效能的因素包括：
+
 - Index 是否適當。
 - WHERE 是否能有效利用索引。
 - JOIN 的成本。
@@ -2616,6 +2539,7 @@ SELECT * FROM v_active_courses;
 - 查詢執行計畫。
 
 可使用：
+
 ```sql
 EXPLAIN (ANALYZE, BUFFERS)
 SELECT *
@@ -2632,11 +2556,13 @@ LIMIT 10;
 ### 7.1 SQL Injection
 
 錯誤：
+
 ```python
 sql = f"SELECT * FROM courses WHERE name = '{keyword}'"
 ```
 
 攻擊者可能輸入惡意 SQL，改變原本查詢邏輯。正確：
+
 ```python
 cur.execute(
   "SELECT * FROM courses WHERE name = %s",
@@ -2649,6 +2575,7 @@ cur.execute(
 **注意：SQL 參數只能用於資料值，不能直接替代資料表名稱或欄位名稱。**
 
 動態排序欄位應使用白名單：
+
 ```python
 allowed_sort = {
   "id": "id",
@@ -2670,6 +2597,7 @@ size: int = Query(10, ge=1, le=100)
 #### 7.3 VIEW 不等於完整的資料安全機制
 
 VIEW 可以配合資料庫權限，限制應用程式能讀取的資料欄位。例如不暴露敏感資料：
+
 ```sql
 CREATE VIEW v_public_members AS
 SELECT id, display_name
@@ -2677,6 +2605,7 @@ FROM members;
 ```
 
 仍需注意：
+
 - VIEW Owner 與 Invoker 的權限語意。
 - PostgreSQL 版本及 `security_invoker` 設定。
 - Row-Level Security（RLS）政策。
@@ -2685,16 +2614,19 @@ FROM members;
 ### 8. 進階：OFFSET vs. Keyset Pagination
 
 #### OFFSET Pagination
+
 ```sql
 SELECT *
 FROM courses
 ORDER BY id
 LIMIT 10 OFFSET 100000;
 ```
+
 - 優點：容易跳到指定頁碼。
 - 缺點：OFFSET 很大時，資料庫可能需要處理大量前面的資料列。
 
 ### Keyset Pagination（Cursor-based）
+
 ```sql
 SELECT *
 FROM courses
@@ -2704,11 +2636,13 @@ LIMIT 10;
 ```
 
 利用上一頁最後一筆 ID 作為下一頁的起點。優點：
+
 - 適合大量資料與無限捲動。
 - 搭配適當索引，通常能改善深度分頁效能。
 - 對新增或刪除資料造成的頁面位移較不敏感。
 
 缺點：
+
 - 不容易直接跳到第 N 頁。
 - 複合排序時需要設計對應 Cursor。
 
@@ -2717,11 +2651,13 @@ LIMIT 10;
 #### Task 1：基本查詢
 
 使用 AI 協助完成：
+
 ```http
 GET /courses?page=2&size=5
 ```
 
 要求：
+
 - 正確計算 OFFSET。
 - 回傳 total、total_pages。
 - 固定排序，避免分頁順序不穩定。
@@ -2729,28 +2665,34 @@ GET /courses?page=2&size=5
 #### Task 2：動態篩選與搜尋
 
 加入：
+
 ```http
 GET /courses?department=CS&keyword=Web
 ```
 
 檢查：
+
 - 未提供參數時能否正常查詢？
 - 多個條件是否使用 AND？
 - keyword 為空字串時如何處理？
 - SQL 是否使用 Parameterized Query？
 
 #### Task 3：VIEW 重構
+
 要求 AI：
+
 > 將課程查詢中重複使用的 JOIN 與固定條件抽離至 PostgreSQL VIEW，保留 FastAPI 的動態篩選、搜尋、分頁及 JSON 回應格式。比較重構前後的 SQL 與程式碼。
 
 #### Task 4：效能分析
 
 使用：
+
 ```sql
 EXPLAIN (ANALYZE, BUFFERS)
 ```
 
 比較：
+
 1. 直接查詢 TABLE。
 2. 查詢 VIEW。
 3. 加入 Index 後的查詢。
@@ -2760,6 +2702,7 @@ EXPLAIN (ANALYZE, BUFFERS)
 ### 10. AI 學習心得（ai.md）
 
 請學生回答：
+
 1. AI 產生的 SQL 如何避免 SQL Injection？
 2. 為何 VIEW 不一定比直接查詢 TABLE 快？
 3. 哪些查詢邏輯適合放在 VIEW，哪些適合放在 FastAPI？
@@ -2768,27 +2711,27 @@ EXPLAIN (ANALYZE, BUFFERS)
 
 #### 本週筆記（足弓／objectlist）
 
-1. **AI 產生的 SQL 如何避免 SQL Injection？**  
+1. **AI 產生的 SQL 如何避免 SQL Injection？**
+
    使用者輸入（如 `q`）只當 **參數值** 傳給 psycopg（`%s`），不要用 f-string 把 keyword 拼進 SQL 本文。動態組的只有「要不要加這段條件」；欄位名若動態必須白名單。本週 `list_by_cid_page`：`ILIKE %s`，`'%' + keyword + '%'` 放在 params。
+2. **為何 VIEW 不一定比直接查詢 TABLE 快？**
 
-2. **為何 VIEW 不一定比直接查詢 TABLE 快？**  
    一般 VIEW 是存起來的查詢定義，執行時仍會展開打底表，再由規劃器決定計畫。不會自動比較快；複雜 VIEW 甚至多一層。快不快看索引與 `EXPLAIN (ANALYZE, BUFFERS)`，不能只信「用了 VIEW」。
-
-3. **哪些適合 VIEW，哪些適合 FastAPI？**  
+3. **哪些適合 VIEW，哪些適合 FastAPI？**
    - VIEW：固定 JOIN、穩定欄位、重複語意（`vd_objectlist`＝co＋object＋縮圖欄）。  
    - FastAPI：每次不同的 `q`／`page`／`size`、權限、Pydantic 驗證、組 `{total, total_pages}` JSON。  
-   VIEW 不會自動分頁或動態 keyword。
+    VIEW 不會自動分頁或動態 keyword。
+4. **100 萬筆時 OFFSET 可能怎樣？**
 
-4. **100 萬筆時 OFFSET 可能怎樣？**  
    `OFFSET` 很大時，DB 常仍要跳過前面大量列，越深越慢；中間增刪資料也可能讓同一頁號內容位移。大量＋無限捲動較常用 Keyset（`WHERE oid > last ORDER BY oid LIMIT n`）。
-
-5. **自己發現／修正／驗證了什麼？**  
+5. **自己發現／修正／驗證了什麼？**
    - 曾做自訂 `/api/exercise/search`，偏離 reuse `vd_subclass`／objectlist → 改回 VIEW＋既有端點。  
    - API 改回傳 `{items,total,page,size,total_pages}` 後前端要跟著改，不能再當純陣列。  
    - 關鍵字曾只前端過濾 → 補參數化 `ILIKE`，用 `q=提踵`、`page=2&size=5` 對過 total。  
    - 多目錄 AND 仍多次 objectlist 交集：當小資料取捨，不是十萬筆級做法。
 
 GitHub Commit 建議：
+
 ```text
 feat: add course pagination
 feat: support dynamic filtering and keyword search
@@ -2820,7 +2763,9 @@ docs: document query performance and AI review
 ---
 
 ## W10：錯誤處理、Logging、Middleware {#logging}
+
 看訊息，思考logs該如何做？
+
 ```text
 PS C:\code\psql\api> & c:/code/psql/api/venv/Scripts/Activate.ps1
 (venv) PS C:\code\psql\api> .\run.bat
@@ -2902,7 +2847,9 @@ INFO:     163.22.22.45:57251 - "GET /favicon.svg HTTP/1.1" 200 OK
 ```
 
 ### 1. 學習目標
+
 建立FastAPI統一錯誤處理機制，並透過PostgreSQL記錄API執行狀態。
+
 - Exception Handling：統一處理HTTP及程式執行錯誤。
 - Middleware：攔截Request/Response，記錄執行資訊。
 - Structured Logging：以結構化資料儲存Log。
@@ -2911,9 +2858,11 @@ INFO:     163.22.22.45:57251 - "GET /favicon.svg HTTP/1.1" 200 OK
 - Security：避免Log洩漏敏感資訊。
 
 核心問題：
+
 > 如何讓API發生錯誤時，Client收到一致的錯誤格式，同時由Server非同步記錄至PostgreSQL，而不明顯影響API回應時間？
 
 ### 2. 系統架構
+
 ```text
 Client (Browser / React)
           |
@@ -2955,6 +2904,7 @@ FastAPI Middleware
 ```
 
 設計原則：
+
 1. API不應等待Log寫入資料庫後才回應。
 2. 每個Request都有唯一Request ID。
 3. 同一Session可對應多筆API Logs。
@@ -2966,6 +2916,7 @@ FastAPI Middleware
 ### 3. PostgreSQL資料表設計
 
 #### 3.1 Session Table
+
 ```text
 瀏覽器 Cookie
 api_session = UUID + 時間戳記 + 簽章
@@ -2978,6 +2929,7 @@ Middleware 驗證簽章，取出 UUID
 ```
 
 Session代表使用者的一次應用程式工作階段。
+
 ```sql
 CREATE TABLE IF NOT EXISTS api_sessions (
 	id UUID PRIMARY KEY,
@@ -2990,6 +2942,7 @@ CREATE TABLE IF NOT EXISTS api_sessions (
 ```
 
 欄位說明：
+
 | 欄位 | 說明 |
 |---|---|
 | id | Session唯一識別碼 |
@@ -3002,7 +2955,9 @@ CREATE TABLE IF NOT EXISTS api_sessions (
 Session ID應由Server產生，並透過可信任的Session或Authentication機制驗證。不要將原始JWT或Session Token直接存入Log。
 
 #### 3.2 Log Table
+
 一個Session可包含多筆API操作紀錄。
+
 ```sql
 CREATE TABLE api_logs (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -3017,6 +2972,7 @@ CREATE TABLE api_logs (
 ```
 
 建立Index：
+
 ```sql
 -- 依時間範圍查詢、查看最新紀錄
 CREATE INDEX idx_api_logs_created_at ON api_logs (created_at);
@@ -3025,6 +2981,7 @@ CREATE INDEX idx_api_logs_session_created_at ON api_logs (session_id, created_at
 -- 依 IP 查詢，並依時間排序
 CREATE INDEX idx_api_logs_ip_created_at ON api_logs (ip, created_at);
 ```
+
 ```sql
 -- Session：建立、查詢與更新最後活動時間
 GRANT SELECT, INSERT, UPDATE ON TABLE public.api_sessions TO dev_user;
@@ -3063,6 +3020,7 @@ GRANT INSERT ON TABLE public.api_logs TO dev_user;
 ```
 
 #### 3.3 EER Relationship
+
 ```text
 api_sessions
 -----------------------
@@ -3093,13 +3051,16 @@ FK session_id
 ```
 
 關聯：
+
 - 一個Session可以有多筆Logs。
 - 每筆Log最多屬於一個Session。
 - 匿名請求的session_id可以為NULL。
 - request_id用於追蹤單一HTTP請求。
 
 ### 4. 統一錯誤回應格式
+
 所有API錯誤使用一致JSON格式：
+
 ```json
 {
   "success": false,
@@ -3110,9 +3071,11 @@ FK session_id
 //   "request_id": "550e8400-e29b-41d4-a716-446655440000"
 }
 ```
+
 - `request_id` 將來可用於識別一連串操作，log records對應相同request_id
 
 常見HTTP錯誤：
+
 | Status | Error Code | 說明 |
 |---|---|---|
 | 400 | BAD_REQUEST | 請求格式錯誤 |
@@ -3123,6 +3086,7 @@ FK session_id
 | 500 | INTERNAL_ERROR | 伺服器內部錯誤 |
 
 重要原則：
+
 - Client收到簡潔且安全的錯誤訊息。
 - Server Log保留必要的診斷資訊。
 - 不應回傳Traceback、SQL錯誤細節或資料庫連線資訊。
@@ -3179,11 +3143,13 @@ def selector_loop_factory():
 你目前的 --reload 模式通常已使用 Selector，因此這個參數主要是明確固定設定，避免移除 --reload 後出問題。
 
 #### 5.1 安裝套件
+
 ```bash
 pip install fastapi uvicorn "psycopg[binary]"
 ```
 
 設定環境變數：
+
 ```text
 DATABASE_URL=postgresql://user:password@localhost:5432/mydb
 ```
@@ -3191,6 +3157,7 @@ DATABASE_URL=postgresql://user:password@localhost:5432/mydb
 實務上應透過環境變數或Secrets Manager管理連線資訊，不要將密碼提交至GitHub。
 
 #### 5.2 非同步寫入PostgreSQL
+
 建立`app/logging_db.py`：
 
 ```python
@@ -3237,13 +3204,16 @@ async def save_log(data):
 ```
 
 使用Parameterized Query防止SQL Injection。注意：
+
 - `async def`允許在等待I/O時讓出執行權。
 - 非同步不等於平行執行。
 - 每次建立資料庫連線會有額外成本。
 - 正式系統建議使用Connection Pool。
 
 ### 6. Exception Handler
+
 建立`app/main.py`：
+
 ```python
 import uuid
 import logging
@@ -3309,12 +3279,15 @@ async def unexpected_error(request, exc):
 ```
 
 Exception Handler的用途：
+
 1. 將不同錯誤轉換成一致的JSON格式。
 2. 避免將內部錯誤細節暴露給Client。
 3. 讓Frontend可以依error.code進行處理。
 
 ### 7. Middleware + Background Logging
+
 在`app/main.py`加入：
+
 ```python
 import time
 from fastapi import BackgroundTasks
@@ -3382,6 +3355,7 @@ async def logging_middleware(request: Request, call_next):
 ```
 
 執行流程：
+
 ```text
 1. Client發送HTTP Request
 2. Middleware產生Request ID
@@ -3394,6 +3368,7 @@ async def logging_middleware(request: Request, call_next):
 ```
 
 此程式為教學簡化版本。注意：
+
 - 直接設定`response.background`可能覆蓋既有Background Tasks。
 - 未預期例外可能在Middleware與Exception Handler重複記錄。
 - Streaming Response的完成時間與錯誤處理需要額外設計。
@@ -3401,7 +3376,9 @@ async def logging_middleware(request: Request, call_next):
 - 真正需要高可靠度的稽核Log，應使用Message Queue與獨立Worker。或是和業務資料放在同一個資料庫 transaction 中提交。
 
 ### 8. API測試
+
 加入測試Endpoint：
+
 ```python
 @app.get("/courses/{course_id}")
 async def get_course(course_id: int):
@@ -3421,11 +3398,13 @@ async def get_course(course_id: int):
 ```
 
 啟動：
+
 ```bash
 uvicorn app.main:app --reload
 ```
 
 測試：
+
 ```http
 GET /courses/1
 GET /courses/0
@@ -3434,6 +3413,7 @@ GET /courses/abc
 ```
 
 預期：
+
 | Request | HTTP Status | Log Level |
 |---|---|---|
 | /courses/1 | 200 | INFO |
@@ -3442,6 +3422,7 @@ GET /courses/abc
 | /courses/abc | 422 | WARNING |
 
 驗證：
+
 - Client是否收到統一JSON？
 - 每筆Request是否產生唯一Request ID？
 - PostgreSQL是否正確記錄Status？
@@ -3522,6 +3503,7 @@ ORDER BY l.created_at;
 ### 10. Security Considerations
 
 #### 10.1 不應記錄的資訊
+
 - Password
 - JWT Access Token
 - Refresh Token
@@ -3534,6 +3516,7 @@ ORDER BY l.created_at;
 #### 10.2 Log Injection
 
 使用者可能在輸入內容加入換行或控制字元，影響Log閱讀與分析。建議：
+
 - 使用結構化JSON Log。
 - 限制可記錄的欄位。
 - 不直接記錄完整Request Body。
@@ -3542,13 +3525,16 @@ ORDER BY l.created_at;
 #### 10.3 Log Retention
 
 Log不應無限期保存。應根據系統需求設定：
+
 - 保存期限。
 - 存取權限。
 - 定期清除或封存。
 - 資料庫容量監控。
 
 #### 10.4 Session Security
+
 Session ID不等於Authentication。應注意：
+
 - Session ID必須不可預測。
 - Server應驗證Session有效性。
 - Session應設定過期時間。
@@ -3573,23 +3559,33 @@ Session ID不等於Authentication。應注意：
 ### 12. AI Coding實作練習
 
 #### Task 1：Exception Handling
+
 Prompt：
+
 > 請協助FastAPI建立統一Exception Handler，處理HTTPException、RequestValidationError與未預期的Exception，回傳一致JSON格式。500錯誤不得暴露Traceback或SQL細節。
 
 #### Task 2：Middleware
+
 Prompt：
+
 > 請建立FastAPI Middleware，為每個HTTP Request產生UUID Request ID，計算執行時間，並記錄HTTP Method、Path、Status Code與Duration。
 
 #### Task 3：PostgreSQL Logging
+
 Prompt：
+
 > 請建立PostgreSQL api_sessions與api_logs資料表，使用1:N關聯，並透過psycopg 3的AsyncConnection寫入Structured Log。所有SQL必須使用Parameterized Query。
 
 #### Task 4：Background Logging
+
 Prompt：
+
 > 請使用FastAPI BackgroundTasks，在HTTP Response送出後非同步寫入PostgreSQL。當資料庫寫入失敗時，不得造成已完成的API Response失敗，並說明此設計可能遺失Log的情況。
 
 #### Task 5：Security Review
+
 Prompt：
+
 > 請從OWASP安全性角度檢查FastAPI Logging系統，包括Sensitive Data Exposure、Log Injection、Session Hijacking及Log存取權限，指出問題並提出修正方式。
 
 ### 13. ai.md學習心得
@@ -3608,25 +3604,26 @@ Prompt：
 
 （與 `ai.md` W10 同一套；細節實作見該週完成項。）
 
-1. **Middleware vs Exception Handler**  
+1. **Middleware vs Exception Handler**
+
    Middleware 包住整段請求（進出都經過，適合計時、記 log）。Handler 只在丟出例外時接手，負責統一錯誤 JSON。
+2. **為何要 Request ID 與 Session ID**
 
-2. **為何要 Request ID 與 Session ID**  
    Request ID＝這一發 HTTP 的追蹤碼（串 log）。Session／登入態＝同一使用者跨多次請求。講義完整版兩者都有；本專案主要靠 JWT cookie 認人，請求 log 記 method／path／status／耗時。
+3. `async def` **vs BackgroundTasks**
 
-3. **`async def` vs BackgroundTasks**  
    `async def`＝請求處理中可 await I/O，仍在回應完成前。BackgroundTasks＝回應先送出後再跑，不擋使用者拿到結果。
+4. **BackgroundTasks 保證 Log 寫成功？**
 
-4. **BackgroundTasks 保證 Log 寫成功？**  
    **不保證。** 程序／DB 掛掉或任務失敗都可能丟 log，API 卻可能已 200。稽核級 log 要佇列／重試／告警。
+5. **為何不記 JWT、Cookie、Password**
 
-5. **為何不記 JWT、Cookie、Password**  
    Log 常被多人看或進檔案；寫進去等於洩漏通行證與密碼。只記路徑、狀態、耗時等必要欄。
+6. **PostgreSQL 暫時連不上**
 
-6. **PostgreSQL 暫時連不上**  
    依賴 DB 的 API 會失敗（錯誤 JSON／500）。若 log 也寫 PG 且在關鍵路徑，連 log 都可能失敗；BackgroundTasks 寫 log 時 API 仍可能先成功但 log 遺失。本專案目前 log 多半寫 `logs/app.log`，DB 掛了仍可能留下檔案 log。
+7. **AI Logging 常見資安問題**
 
-7. **AI Logging 常見資安問題**  
    把 header／body／token 整段打進 log；字串拼 SQL；對外 500 回 traceback；log 檔可被網頁下載；缺少存取權限控管。
 
 建議Git Commit：
@@ -3660,11 +3657,12 @@ docs: document logging security review
 
 AI Coding的重點是理解各元件的責任、驗證非同步行為，並確認Logging機制不會引入新的資安風險。
 
-
 ---
 
 ## W11：Docker 化 {#Docker}
+
 FastAPI 用 docker-compose 一鍵啟動。
+
 - Windows 11：目前 FastAPI 專案的 Docker 部署教學
 - 適用專案：`C:\code\psql\api` + `C:\code\web\webui`
 
@@ -3710,6 +3708,7 @@ Windows 11
 雖然主機是 Windows，這裡執行的是 **Linux 容器**。Docker Desktop 透過 WSL 2 提供 Linux 執行環境，不使用 Windows containers 模式。[Docker 官方 WSL 說明](https://docs.docker.com/desktop/features/wsl/)
 
 目前專案需要特別處理：
+
 - `app/main.py` 的網頁目錄固定為 `C:\code\web\webui`，Linux 容器無法直接使用。
 - `root_path` 固定為 `/s115999999`；直接用 localhost 測試時應設為空字串。
 - `.env` 中的資料庫主機若為 `localhost`，進入容器後代表容器自己，必須更改。
@@ -3732,58 +3731,73 @@ QNAP
 ```
 
 Docker 安裝在 Ubuntu VM 內，不需要安裝 Docker Desktop。
+
 - 更新 Ubuntu
+
 ```bash
 sudo apt update
 sudo apt upgrade -y
 ```
+
 - 安裝 Docker：官方一鍵安裝
+
 ```bash
 curl -fsSL https://get.docker.com | sudo sh
 ```
 
 - 確認版本：
+
 ```bash
 docker --version
 ```
 
 - 將目前使用者加入 Docker 群組：避免每次都要輸入 sudo
+
 ```bash
 sudo usermod -aG docker $USER
 ```
 
 - 重新登入 Ubuntu：驗證
+
 ```bash
 groups
 ```
 
 應看到：
+
 ```text
 docker
 ```
+
 - 驗證 Docker：執行
+
 ```bash
 docker run hello-world
 ```
 
 若看到：
+
 ```text
 Hello from Docker!
 ```
+
 代表安裝成功。
 
 - 安裝 Docker Compose：新版 Docker 已內建 Compose。確認：
+
 ```bash
 docker compose version
 ```
 
 - 建立測試專案：建立目錄
+
 ```bash
 mkdir ~/docker-test
 cd ~/docker-test
 ```
 
 - 建立 compose 檔：
+
 ```bash
 nano docker-compose.yml
 ```
@@ -3798,16 +3812,19 @@ services:
 ```
 
 - 啟動容器
+
 ```bash
 docker compose up -d
 ```
 
 查看：
+
 ```bash
 docker ps
 ```
 
 應看到：
+
 ```text
 nginx
 Up
@@ -3815,6 +3832,7 @@ Up
 ```
 
 - 測試 Nginx：Ubuntu
+
 ```bash
 curl localhost:8080
 ```
@@ -3826,11 +3844,13 @@ Welcome to nginx!
 ```
 
 - 從 Windows 存取：若 Ubuntu VM IP 為
+
 ```text
 192.168.1.100
 ```
 
 瀏覽器開啟：
+
 ```text
 http://192.168.1.100:8080
 ```
@@ -3844,71 +3864,85 @@ hostname -I
 ```
 
 - 常用 Docker 指令：查看執行中的容器
+
 ```bash
 docker ps
 ```
 
 查看所有容器：
+
 ```bash
 docker ps -a
 ```
 
 查看映像檔：
+
 ```bash
 docker images
 ```
 
 停止容器：
+
 ```bash
 docker stop nginx
 ```
 
 刪除容器：
+
 ```bash
 docker rm nginx
 ```
 
 刪除映像檔：
+
 ```bash
 docker rmi nginx
 ```
 
 查看日誌：
+
 ```bash
 docker logs nginx
 ```
 
 進入容器：
+
 ```bash
 docker exec -it nginx bash
 ```
 
 - 開機自動啟動 Docker
+
 ```bash
 sudo systemctl enable docker
 ```
 
 確認：
+
 ```bash
 systemctl status docker
 ```
 
 應顯示：
+
 ```text
 active (running)
 ```
 
 啟動：
+
 ```bash
 docker compose up -d
 ```
 
 停止：
+
 ```bash
 docker compose down
 ```
 
 - 完成驗證
+
 ```bash
 docker run hello-world
 docker compose version
@@ -3920,11 +3954,13 @@ docker ps
 #### 3.2 Docker on WSL 2
 
 若沒有Ubuntu VM，可方便使用WSL於實體Win11機器。在系統管理員 PowerShell 執行：
+
 ```powershell
 wsl --install
 ```
 
 依提示重新開機，完成首次設定，再檢查：
+
 ```powershell
 wsl --update
 wsl --version
@@ -3937,6 +3973,7 @@ wsl --list --verbose
 從 [Docker Desktop Windows 官方安裝頁](https://docs.docker.com/desktop/setup/install/windows-install/) 下載符合電腦架構的版本，安裝並啟動。使用 WSL 2 backend，確認為 Linux containers 模式。支援的 Windows 版本與硬體門檻會更新，以該頁為準。
 
 開啟新的 PowerShell：
+
 ```powershell
 docker version
 docker compose version
@@ -3945,16 +3982,19 @@ docker run --rm hello-world
 
 `docker version` 應同時看到 Client 與 Server 資訊；只有 Client 不代表 Docker Engine 已啟動。
 
->問題探討：為何不直接在Windows建立Windows container?
+> 問題探討：為何不直接在Windows建立Windows container?
 
 ### 4. FastAPI 專案部署到 Ubuntu Docker
+
 本教學假設：
+
 - Ubuntu 已安裝 Docker Engine 與 Docker Compose。
 - PostgreSQL 暫時保留在原本的 Windows VM。
 - 將 API 程式與前端檔案複製到 Ubuntu。
 - 以下指令在 Ubuntu Terminal 執行。
 
 #### 4.1. 準備目錄
+
 ```bash
 mkdir -p ~/fastapi-deploy/api
 mkdir -p ~/fastapi-deploy/webui
@@ -3971,6 +4011,7 @@ mkdir -p ~/fastapi-deploy/webui
 可以使用 SFTP 工具傳送，例如 **WinSCP (Windows Secure Copy Protocol)** 最方便。不需要複製 Windows 的 `venv`。容器會重新安裝 Linux 版本的套件。
 
 完成後：
+
 ```text
 fastapi-deploy/
 ├── api/
@@ -3983,27 +4024,33 @@ fastapi-deploy/
 ```
 
 #### 4.2. 調整 FastAPI 路徑
+
 修改 `api/app/main.py`。在 import 區加入：
+
 ```python
 import os
 ```
 
 將：
+
 ```python
 root_path="/s115999999",
 ```
 
 改為：
+
 ```python
 root_path=os.getenv("ROOT_PATH", "/s115999999"),
 ```
 
 將：
+
 ```python
 public_directory = "C:\\code\\web\\webui"
 ```
 
 改為：
+
 ```python
 public_directory = os.getenv(
     "PUBLIC_DIRECTORY",
@@ -4016,7 +4063,8 @@ public_directory = os.getenv(
 若前端 JavaScript 寫死 `/s115999999/api/...`，也要配合改為 `/api/...`。只有當反向代理提供並移除外部前綴時，才設定該 `ROOT_PATH`。
 
 #### 4.3. 建立 Dockerfile
->Dockerfile 用來描述如何建立容器映像檔，包括基礎環境、安裝套件、複製檔案，以及預設啟動指令。
+
+> Dockerfile 用來描述如何建立容器映像檔，包括基礎環境、安裝套件、複製檔案，以及預設啟動指令。
 
 ```text
 Dockerfile（建置步驟）
@@ -4032,6 +4080,7 @@ nano Dockerfile
 ```
 
 內容：
+
 ```dockerfile
 FROM python:3.14-slim
 
@@ -4057,6 +4106,7 @@ CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "
 ```
 
 說明：
+
 - `COPY --chown=api:api app ./app` 複製專案內容，webui可稍後由 compose.yaml設定
 - Linux 容器不使用 Windows 的 `run.bat`。
 - 不需要 Windows 專用的 `selector_loop_factory`。
@@ -4066,11 +4116,13 @@ CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "
 - 此設定沒有反向代理，因此先不信任代理標頭。
 
 #### 4.4. 建立 .dockerignore
+
 ```bash
 nano .dockerignore
 ```
 
 內容：
+
 ```text
 .git
 .aws
@@ -4091,11 +4143,13 @@ venv
 避免把密碼、Windows 虛擬環境及備份送入建置環境。
 
 #### 4.5. 建立環境設定
+
 ```bash
 nano .env.docker
 ```
 
 內容：
+
 ```dotenv
 DATABASE_URL=postgresql://dev_user:YOUR_URL_ENCODED_PASSWORD@192.168.1.100:5432/fastapi_dev
 
@@ -4115,6 +4169,7 @@ AUTH_SUCCESS_REDIRECT_URL=https://api.example.com/
 ```
 
 請調整：
+
 - `192.168.1.100`：Windows PostgreSQL VM 的實際 IP。容器中的 `localhost` 指向容器自己，不能用來連 Windows PostgreSQL。
 - 密碼：包含 `@`、`#`、`%` 等特殊字元時，需進行 URI percent encoding。
 - JWT 與 session secret：若要保留原有簽章設定，使用原本的值，不要將範例文字當正式秘密。
@@ -4122,9 +4177,11 @@ AUTH_SUCCESS_REDIRECT_URL=https://api.example.com/
 - Ubuntu Docker Engine 也不應直接照搬 Docker Desktop 的 `host.docker.internal` 設定。
 
 限制設定檔權限：
+
 ```bash
 chmod 600 .env.docker
 ```
+
 - Owner : read + write (6 = 4 + 2 + 0: `rw-`)
 - Group : none
 - Others: none
@@ -4133,11 +4190,13 @@ chmod 600 .env.docker
 
 - Cookie 與 Google 登入
 一般區網 HTTP 測試可先使用：
+
 ```dotenv
 AUTH_COOKIE_SECURE=false
 ```
 
 正式 HTTPS 網站應改成：
+
 ```dotenv
 AUTH_COOKIE_SECURE=true
 ```
@@ -4145,12 +4204,14 @@ AUTH_COOKIE_SECURE=true
 Google OAuth 測試建議使用有 HTTPS 的正式或測試網域。不要假設區網 IP 的 HTTP callback 可以註冊使用。
 
 #### 4.6. 確認 Windows PostgreSQL 可連入
+
 1. Ubuntu VM 能連到 Windows VM 的 IP。
 2. PostgreSQL 有監聽可供 Ubuntu 連線的網路介面。
 3. `pg_hba.conf` 允許 Ubuntu 的實際來源 IP。
 4. Windows 防火牆允許該來源連入 TCP 5432。
 
 - Ubuntu VM → Windows 11 PostgreSQL 架構
+
 ```text
 +-------------------+
 | Windows 11 Host   |
@@ -4173,58 +4234,69 @@ netstat -ano | findstr 5432
 ```
 
 結果：
+
 ```text
 TCP 0.0.0.0:5432 LISTENING
 TCP [::]:5432    LISTENING
 ```
 
 表示：
+
 - PostgreSQL 已啟動
 - 監聽所有 IPv4 網卡
 - 可接受遠端連線
-
 - 設定 pg_hba.conf
 查詢設定檔位置：
+
 ```sql
 SHOW hba_file;
 ```
 
 E.g. C:/Program Files/PostgreSQL/18/data/pg_hba.conf，編輯>新增：讓Ubuntu IP Address範圍可以連線 (host          DATABASE  USER  ADDRESS  METHOD)
+
 ```conf
 host    all    all    192.168.1.0/24    scram-sha-256
 ```
 
 - 確認 postgresql.conf
 設定允許遠端存取：
+
 ```conf
 listen_addresses='*'
 ```
 
 - Ubuntu 安裝 PostgreSQL Client
+
 ```bash
 sudo apt update
 sudo apt install postgre*ql-client -y
 ```
 
 - Ubuntu 連線 PostgreSQL
+
 ```bash
 psql -h <WIN11_IP> -p 5432 -U postgres -d postgres
 ```
 
 範例：
+
 ```bash
 psql -h 192.168.1.10 -U postgres -d postgres
 ```
+
 連線成功 ✅
 
 - 驗證連線
+
 ```sql
 SELECT version();
 SELECT current_database();
 SELECT current_user;
 SELECT inet_client_addr(), inet_server_addr();
 ```
+
 - 未來 Docker
+
 ```text
 +-------------------+
 | Ubuntu VM         |
@@ -4245,6 +4317,7 @@ DATABASE_URL=postgresql://postgres:password@192.168.1.10:5432/postgres
 ```
 
 成功項目：
+
 - ✅ Ubuntu VM 網路正常
 - ✅ Windows PostgreSQL 啟動
 - ✅ PostgreSQL 監聽 0.0.0.0:5432
@@ -4254,7 +4327,9 @@ DATABASE_URL=postgresql://postgres:password@192.168.1.10:5432/postgres
 - ✅ 成功執行 SQL 查詢
 
 #### 4.7. 建立 compose.yaml
+
 在 `~/fastapi-deploy/api` 建立：
+
 ```bash
 nano compose.yaml
 ```
@@ -4298,6 +4373,7 @@ volumes:
 ```
 
 此處：
+
 - Ubuntu 的 7777 對應容器的 7777。
 - `../webui` 會唯讀掛載到 `/srv/webui`。
 - 沒有建立新的 PostgreSQL 容器，沿用 Windows 資料庫。
@@ -4305,6 +4381,7 @@ volumes:
 - `format: raw` 需要 Docker Compose 2.30.0 以上，保留秘密中的 `$` 等字元；環境檔中的值請勿額外加引號。
 
 確認版本：
+
 ```bash
 docker compose version
 ```
@@ -4326,23 +4403,27 @@ docker compose logs --tail 100 api
 #### 4.9. 驗證 API
 
 在 Ubuntu 執行：
+
 ```bash
 curl http://localhost:7777/api/health
 curl http://localhost:7777/api/version
 ```
 
 健康檢查預期：
+
 ```json
 {"status":"ok"}
 ```
 
 其他電腦使用：
+
 ```text
 http://Ubuntu-IP:7777/
 http://Ubuntu-IP:7777/api/docs
 ```
 
 例如：
+
 ```text
 http://192.168.1.50:7777/api/docs
 ```
@@ -4352,21 +4433,25 @@ http://192.168.1.50:7777/api/docs
 #### 4.10. 驗證 PostgreSQL 與 Logging
 
 `/api/health` 成功不代表 PostgreSQL 正常，因為它本身不查資料庫。檢查容器的資料庫連線：
+
 ```bash
 docker compose exec api python -c "import os, psycopg; c=psycopg.connect(os.environ['DATABASE_URL'], connect_timeout=3); print(c.execute('SELECT current_database(), current_user, current_schema()').fetchone()); c.close()"
 ```
 
 查看寫入錯誤：
+
 ```bash
 docker compose logs --tail 100 api
 ```
 
 確認沒有：
+
 ```text
 Failed to persist API session/log
 ```
 
 再用有查詢權限的 SQL 帳號檢查：
+
 ```sql
 SELECT *
 FROM public.api_sessions
@@ -4382,13 +4467,16 @@ LIMIT 20;
 目前 log 在回應送出後非同步寫入；資料庫故障時仍可能漏記，Docker 不會自動重試補寫。
 
 #### 4.11. 更新程式
+
 將新程式複製到 Ubuntu 後：
+
 ```bash
 cd ~/fastapi-deploy/api
 docker compose up -d --build
 ```
 
 只修改 `.env.docker`：
+
 ```bash
 docker compose up -d --force-recreate
 ```
@@ -4417,6 +4505,7 @@ docker compose down
 `docker compose down` 不會刪除 Windows PostgreSQL，也不會刪除掛載的 `webui` 原始檔。
 
 #### 4.13. 部署完成的確認項目
+
 - `/api/health` 可以正常回應。
 - 前端網頁與 JavaScript 可以載入。
 - 需要資料庫的 API 可以正常查詢。
@@ -4495,6 +4584,7 @@ API 程式與 PostgreSQL 資料應分別備份；容器映像不包含外部資�
 ## W12：部署與整合專題 {#deploy}
 
 ### 學習目標
+
 把前 11 週的成果整合成一個完整、可展示的後端專案，並理解基本部署概念。
 
 ### 本週任務（作為期末專題，不提供完整程式碼，靠你自己整合）
@@ -4503,14 +4593,15 @@ API 程式與 PostgreSQL 資料應分別備份；容器映像不包含外部資�
 2. **文件補齊**：撰寫一份 `README.md`，說明專案架構、如何啟動、API 一覽（可搭配 `/docs` 的 Swagger UI）
 3. **CI 基礎**：用 GitHub Actions 設定一個簡單的 workflow，每次 push 自動執行 `pytest`
 4. **部署嘗試**（擇一）：
-  - 部署到 Render / Railway 等平台的免費方案
-  - 或在自己的雲端主機用 docker-compose 跑起來
+   - 部署到 Render / Railway 等平台的免費方案
+   - 或在自己的雲端主機用 docker-compose 跑起來
 5. **架構回顧**：以你的 software architect 背景，寫一頁簡短的技術筆記，評估這個專案目前的**架構限制**（例如：沒有 rate limiting、沒有 cache layer、沒有背景任務佇列），並列出如果要正式上線，你會優先補強哪三項
 
 ### 驗收標準
-- [ ] 專案可以從乾淨環境（新 clone 下來）依照 README 步驟成功啟動
-- [ ] CI 能在 push 時自動跑測試並回報結果
-- [ ] 完成架構限制評估筆記
+
+- [x] 專案可以從乾淨環境（新 clone 下來）依照 README 步驟成功啟動
+- [x] CI 能在 push 時自動跑測試並回報結果
+- [x] 完成架構限制評估筆記
 
 ---
 
@@ -4518,8 +4609,8 @@ API 程式與 PostgreSQL 資料應分別備份；容器映像不包含外部資�
 
 每週的「本週練習」請自己動手寫，卡住時可以帶著具體錯誤訊息來討論，而不是直接要完整程式碼——這樣 12 週後你會真正掌握這套技術棧的操作邏輯，而不只是有一份能跑的程式碼。
 
-
 -------------------------------------------------------------
+
 ## W7：測試（pytest）{#pytest}
 
 用 pytest + FastAPI TestClient 對 CRUD 與 Auth 寫自動化測試。
@@ -4531,6 +4622,7 @@ pip Install pytest httpx
 ```
 
 `tests/conftest.py`（用獨立測試資料庫，避免污染開發資料）：
+
 ```python
 import pytest
 from sqlalchemy import create_engine
@@ -4560,6 +4652,7 @@ def client(db_session):
 ```
 
 `tests/test_notes.py`：
+
 ```python
 def test_create_note(client):
     response = client.post("/notes/", json={"title": "test", "content": "hello"})
@@ -4572,15 +4665,18 @@ def test_get_nonexistent_note(client):
 ```
 
 ### 本週練習
+
 1. 為 `/register` 與 `/login` 寫測試（含密碼錯誤情境）
 2. 為「使用者不能刪除別人的 note」這個規則寫一個測試
 3. 執行 `pytest -v`，確保全部通過
 
 ### 驗收標準
-- [ ] 測試覆蓋所有 CRUD 端點與主要錯誤情境
-- [ ] `pytest` 全數通過，且測試資料庫不影響開發資料庫
+
+- [x] 測試覆蓋所有 CRUD 端點與主要錯誤情境
+- [x] `pytest` 全數通過，且測試資料庫不影響開發資料庫
 
 ### 本週筆記（足弓專案）
+
 - 無密碼 `/register`／`/login`：改測 JWT 門禁（401）＋ notes CRUD；「不能動別人資料」改測 scan 404／401。
 - `tests/`：`conftest` 的 `auth_client` 用 `dependency_overrides` 假裝登入；`pytest -v` 已通過。
 - **資安**：override **只在跑 pytest 的行程內**有效，不是對外後門。線上 uvicorn 仍驗真 JWT，沒票還是 401。
@@ -4590,9 +4686,11 @@ def test_get_nonexistent_note(client):
 ## W8：非同步與連線池 {#pools}
 
 ### 學習目標
+
 理解 FastAPI 的 async 支援，並改用 async ORM 操作。
 
 ### 為什麼這樣安排
+
 你熟悉 Node.js 的非同步模型，這週會對照講解 Python 的 `async/await` 跟 Node 的 event loop 概念異同，並說明「不是所有東西都要 async」的判斷原則。
 
 ### 操作步驟
@@ -4602,6 +4700,7 @@ pip Install asyncpg "sqlalchemy[asyncio]"
 ```
 
 `app/core/Database.py`（改為 async engine）：
+
 ```python
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
 
@@ -4615,6 +4714,7 @@ async def get_db():
 ```
 
 改寫端點為 async：
+
 ```python
 from sqlalchemy import select
 
@@ -4625,15 +4725,18 @@ async def list_notes(db: AsyncSession = Depends(get_db)):
 ```
 
 ### 本週練習
+
 1. 把 W4-W6 的所有端點改寫為 async 版本
 2. 用 `pool_size` 與 `max_overflow` 參數，理解連線池的上限概念（對應你熟悉的資料庫連線池概念，例如 HikariCP）
 3. 寫一個簡單的負載測試（可用 `locust` 或手動並發請求），比較 sync 與 async 版本在高並發下的差異
 
 ### 驗收標準
-- [ ] 所有端點改為 async 且功能不變
-- [ ] 能解釋「什麼情境下 async 才真的有幫助」（I/O bound vs CPU bound）
+
+- [x] 所有端點改為 async 且功能不變
+- [x] 能解釋「什麼情境下 async 才真的有幫助」（I/O bound vs CPU bound）
 
 ### 本週筆記
+
 - 講義是 SQLAlchemy async＋asyncpg；本專案留 **psycopg**，改接 `psycopg_pool`。
 - **同步池**：`get_connection()` → `ConnectionPool`（scan／member／subclass 沿用）。
 - **非同步池**：notes 改 `async def` + `AsyncConnectionPool`（示範真 await DB）。
