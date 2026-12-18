@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 import uuid
 from pathlib import Path
 
@@ -16,7 +17,9 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+from app.core.heel_interpret import enrich_summary
 from app.core.security import get_current_member
+from app.repositories import objectlist as objectlist_repo
 
 router = APIRouter(prefix="/exercise", tags=["exercise"], dependencies=[Depends(get_current_member)])
 
@@ -49,10 +52,30 @@ def _read_job(folder: Path) -> dict:
 
 
 def _write_job(folder: Path, job: dict) -> None:
+    """Atomic-ish write; Docker Desktop bind mounts on Windows often deny replace."""
     path = folder / "job.json"
-    temp = folder / "job.json.tmp"
-    temp.write_text(json.dumps(job, ensure_ascii=False), encoding="utf-8")
-    temp.replace(path)
+    text = json.dumps(job, ensure_ascii=False)
+    temp = folder / f"job.json.{os.getpid()}.tmp"
+    temp.write_text(text, encoding="utf-8")
+    last: OSError | None = None
+    for attempt in range(12):
+        try:
+            os.replace(temp, path)
+            return
+        except OSError as exc:
+            last = exc
+            time.sleep(0.05 * (attempt + 1))
+    try:
+        path.write_text(text, encoding="utf-8")
+    except OSError:
+        if last is not None:
+            raise last
+        raise
+    finally:
+        try:
+            temp.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 def _own(job: dict, member: dict) -> None:
@@ -60,7 +83,40 @@ def _own(job: dict, member: dict) -> None:
         raise HTTPException(status_code=404, detail="找不到這支影片")
 
 
+def _exercise_titles(oids: list[int]) -> dict[int, str]:
+    titles: dict[int, str] = {}
+    for oid in oids:
+        try:
+            row = objectlist_repo.get_by_oid(oid)
+        except Exception:
+            row = None
+        if row and row.get("title"):
+            titles[oid] = row["title"]
+    return titles
+
+
+def _attach_recommendations(summary: dict | None) -> dict | None:
+    if not summary:
+        return summary
+    needed: list[int] = []
+    for side in ("L", "R"):
+        block = summary.get(side) or {}
+        needed.extend(int(oid) for oid in block.get("recommend_oids") or [])
+    titles = _exercise_titles(list(dict.fromkeys(needed)))
+    for side in ("L", "R"):
+        block = summary.get(side)
+        if not isinstance(block, dict):
+            continue
+        block["recommendations"] = [
+            {"oid": oid, "title": titles.get(oid, f"動作 #{oid}")}
+            for oid in block.get("recommend_oids") or []
+        ]
+    return summary
+
+
 def _public(job: dict) -> dict:
+    summary = enrich_summary(job.get("summary"), job.get("rows"))
+    summary = _attach_recommendations(summary)
     return {
         "id": job["id"],
         "status": job["status"],
@@ -71,7 +127,7 @@ def _public(job: dict) -> dict:
         "fps": job.get("fps"),
         "tasks": job.get("tasks") or [],
         "keyframes": job.get("keyframes") or [],
-        "summary": job.get("summary"),
+        "summary": summary,
         "rows": job.get("rows"),
     }
 
@@ -100,6 +156,69 @@ def _box_ok(box: list[float], width: int, height: int) -> bool:
     if x < 0 or y < 0 or x + w > width + 1 or y + h > height + 1:
         return False
     return True
+
+
+def _find_latest_done(mid: int) -> dict | None:
+    root = exercise_root()
+    if not root.is_dir():
+        return None
+    best_job: dict | None = None
+    best_key: float | str | None = None
+    for folder in root.iterdir():
+        if not folder.is_dir():
+            continue
+        path = folder / "job.json"
+        if not path.is_file():
+            continue
+        try:
+            job = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if int(job.get("mid", -1)) != int(mid):
+            continue
+        if job.get("status") != "done" or not job.get("summary"):
+            continue
+        key = job.get("finished_at") or path.stat().st_mtime
+        if best_key is None or key > best_key:
+            best_job = job
+            best_key = key
+    return best_job
+
+
+@router.get("/latest")
+def latest_recommendation(member: dict = Depends(get_current_member)):
+    """Last finished heel-raise job for this member, with interpret + exercises."""
+    job = _find_latest_done(member["id"])
+    if not job:
+        return {"id": None, "finished_at": None, "sides": [], "recommendations": []}
+    public = _public(job)
+    summary = public.get("summary") or {}
+    sides = []
+    seen: dict[int, dict] = {}
+    for side, name in (("L", "左腳"), ("R", "右腳")):
+        block = summary.get(side) or {}
+        recs = block.get("recommendations") or []
+        sides.append(
+            {
+                "side": side,
+                "name": name,
+                "type": block.get("type"),
+                "label": block.get("label"),
+                "meaning": block.get("meaning"),
+                "advice": block.get("advice"),
+                "recommendations": recs,
+            }
+        )
+        for item in recs:
+            oid = int(item.get("oid"))
+            if oid not in seen:
+                seen[oid] = item
+    return {
+        "id": public.get("id"),
+        "finished_at": job.get("finished_at"),
+        "sides": sides,
+        "recommendations": list(seen.values()),
+    }
 
 
 @router.post("/videos")
